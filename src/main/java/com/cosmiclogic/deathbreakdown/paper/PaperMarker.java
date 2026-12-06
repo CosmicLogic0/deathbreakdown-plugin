@@ -140,7 +140,7 @@ final class PaperMarker implements Runnable {
 
     /**
      * Paper's long-distance spawnParticle (13 arguments, force = true), found like LogicLib's FarParticles does.
-     * Temporary until LogicLib's particles take a size and other particle types (Library Request LR-016).
+     * Temporary until LogicLib's particles take a size and other particle types (Library Request LR-018).
      */
     static Method farMethod() {
         if (!looked) {
