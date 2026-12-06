@@ -425,6 +425,15 @@ public final class CoreTest {
         yes(!c.problems.isEmpty(), "folder reported");
     }
 
+    public static void testLegendKeepsEntriesWhole() {
+        RecapText.Width chars = new RecapText.Width() { public int of(String s) { return s.length(); } };
+        eq(1, RecapText.legendLines(chars, 500).size()); // wide window: one line
+        java.util.List<String> two = RecapText.legendLines(chars, 70);
+        eq(2, two.size());
+        eq("Other = Resistance, absorption, shield", two.get(1)); // never split inside an entry
+        eq(3, RecapText.legendLines(chars, 40).size());
+    }
+
     public static void testAllColumnsOffKeepsOne() throws Exception {
         File f = new File("build/coretest/cols-" + System.nanoTime() + ".properties");
         java.io.FileOutputStream o = new java.io.FileOutputStream(f);
@@ -449,6 +458,119 @@ public final class CoreTest {
         String text = new String(java.nio.file.Files.readAllBytes(f.toPath()), "UTF-8");
         yes(text.contains("historySize=5") && text.contains("showTip=true") && text.contains("windowSeconds=15"), text);
         eq(0, c.problems.size());
+    }
+
+    // ---- 1.2.0 settings ----
+
+    public static void testEverySettingWorksFallsBackAndResets() {
+        File dir = new File("build/coretest");
+        dir.mkdirs();
+        List<String> fail = SettingsCheck.run(dir);
+        yes(fail.isEmpty(), fail.toString());
+        yes(Option.ALL.size() > 60, "settings: " + Option.ALL.size());
+    }
+
+    public static void testDefaultLookIs110() {
+        Recap r = sampleRecap();
+        Palette p = new RecapConfig().palette();
+        for (RecapText.Col c : RecapText.Col.values()) for (Hit h : r.hits) eq(RecapText.color(c, h), RecapText.color(c, h, p));
+        eq(0xFF5555, p.get(Palette.Slot.DAMAGE));
+        eq(0xFFAA00, p.get(Palette.Slot.FINAL_BLOW));
+        eq(0xC08CFF, RecapText.color(RecapText.Col.ENCHANTS, r.hits.get(0), p));
+    }
+
+    public static void testPresetsAndHexColors() {
+        eq(0xFF8800, Palette.parseHex("#FF8800"));
+        eq(0xFF8800, Palette.parseHex("ff8800"));
+        eq(0xFF8800, Palette.parseHex("#f80"));
+        eq(0xFF8800, Palette.parseHex("0xFF8800"));
+        eq(null, Palette.parseHex("#FF88"));
+        eq(null, Palette.parseHex("orange"));
+        eq("#0A0B0C", Palette.hex(0x0A0B0C));
+        RecapConfig c = new RecapConfig();
+        Option.get("colorPreset").set(c, "colorblind");
+        eq(0xE69F00, c.palette().get(Palette.Slot.DAMAGE));
+        Option.get("colorDamage").set(c, "#123456");
+        eq(0x123456, c.palette().get(Palette.Slot.DAMAGE));
+        eq(0x56B4E9, c.palette().get(Palette.Slot.OTHER)); // the rest still from the preset
+        for (String name : Palette.PRESETS) yes(Palette.preset(name) != null, name);
+        eq('c', Palette.nearestLegacy(0xFF5555));
+        eq('6', Palette.nearestLegacy(0xFFAA00));
+        eq('f', Palette.nearestLegacy(0xFEFEFE));
+    }
+
+    public static void testOld110FileKeepsEverything() throws Exception {
+        File f = new File("build/coretest/old110-" + System.nanoTime() + ".properties");
+        java.io.FileOutputStream o = new java.io.FileOutputStream(f);
+        o.write(("windowSeconds=20\nshowArmor=false\nhearts=false\nopenOnDeath=true\nchatSummary=false\nshowTip=false\n"
+                + "historySize=8\nsaveHistory=false\n").getBytes("UTF-8"));
+        o.close();
+        RecapConfig c = RecapConfig.load(f);
+        eq(0, c.problems.size());
+        eq(20, c.windowSeconds);
+        eq(false, c.showArmor);
+        eq(8, c.historySize);
+        eq("off", c.markerStyle);
+        eq(false, c.hudEnabled);
+        String text = new String(java.nio.file.Files.readAllBytes(f.toPath()), "UTF-8");
+        yes(text.contains("windowSeconds=20") && text.contains("markerStyle=off") && text.contains("colorDamage="), text);
+    }
+
+    public static void testDeathSpotMarkerAndHud() {
+        long now = 1_000_000L;
+        DeathSpot s = new DeathSpot(10.5, 64, -3.2, "minecraft:overworld", now - 65_000, "Zombie (Iron Sword)");
+        RecapConfig c = new RecapConfig();
+        yes(!s.markerShows(c, 10, now), "marker off by default");
+        eq(0, s.markerPoints(c).size());
+        c.markerStyle = "particles";
+        yes(s.markerShows(c, 10, now), "shows when on and near");
+        yes(!s.markerShows(c, c.markerRange + 1, now), "hidden out of range");
+        int ring = s.markerPoints(c).size();
+        c.markerSpacing = 0.25;
+        yes(s.markerPoints(c).size() > ring, "smaller spacing = more particles");
+        c.markerStyle = "beam";
+        double top = 0;
+        for (double[] p : s.markerPoints(c)) top = Math.max(top, p[1]);
+        near(64 + 32, top);
+        c.markerMinutes = 1;
+        yes(!s.markerShows(c, 10, now), "gone after markerMinutes");
+        c.markerMinutes = 5;
+        yes(!s.markerShows(c, 1, now) && s.reached, "reached when next to it");
+        c.markerUntilReached = false;
+        yes(s.markerShows(c, 1, now), "stays if markerUntilReached is off");
+
+        java.util.List<String> lines = s.hudLines(new RecapConfig(), 12, "\u2197", now);
+        eq(3, lines.size());
+        eq("\u2620 Zombie (Iron Sword)", lines.get(0));
+        eq("12 blocks \u2197", lines.get(1));
+        RecapConfig k = new RecapConfig();
+        k.hudCompact = true; k.hudShowCoords = true;
+        lines = s.hudLines(k, -1, "", now);
+        eq(1, lines.size());
+        yes(lines.get(0).contains("in the Overworld") && lines.get(0).contains("10, 64, -4"), lines.get(0));
+        k.hudMinutes = 1;
+        eq(0, s.hudLines(k, 5, "", now).size());
+        eq("\u2191", DeathSpot.arrow(0));
+        eq("\u2192", DeathSpot.arrow(90));
+        eq("\u2190", DeathSpot.arrow(-90));
+        eq("the Nether", DeathSpot.dimensionName("world_nether"));
+        eq("the End", DeathSpot.dimensionName("minecraft:the_end"));
+    }
+
+    public static void testOptionClicksWrap() {
+        RecapConfig c = new RecapConfig();
+        Option w = Option.get("windowSeconds");
+        eq("11", w.next(c, false));
+        eq("9", w.next(c, true));
+        w.set(c, "60");
+        eq("1", w.next(c, false));
+        Option m = Option.get("markerStyle");
+        eq("particles", m.next(c, false));
+        eq("beam", m.next(c, true));
+        Option s = Option.get("markerSize");
+        eq("1.25", s.next(c, false));
+        yes(Option.get("hudScale").display(c).endsWith("100%"), Option.get("hudScale").display(c));
+        yes(Option.get("colorDamage").display(c).contains("#FF5555"), Option.get("colorDamage").display(c));
     }
 
     static Recap sampleRecap() {
