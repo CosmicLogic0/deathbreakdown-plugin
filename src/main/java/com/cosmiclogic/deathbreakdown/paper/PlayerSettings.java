@@ -257,9 +257,19 @@ final class PlayerSettings {
         }
     }
 
-    /** Reads config.yml's "player-defaults" values (and a bad one gives a problem line and keeps the default). */
+    /** config.yml "player-defaults": what players start with. Bad values give a problem line and keep the built-in default. */
+    static void readDefaults(org.bukkit.configuration.ConfigurationSection d, RecapConfig v, List<String> problems) {
+        if (d == null) return;
+        for (Option o : OPTIONS) {
+            if (o.kind == Option.Kind.COLOR) applyDefault(v, o, d.get("colors." + yamlKey(o.slot.key().substring(5)).substring(1)), problems);
+            else applyDefault(v, o, d.get(yamlKey(o.key)), problems);
+        }
+    }
+
+    /** Reads one config.yml "player-defaults" value (and a bad one gives a problem line and keeps the default). */
     static void applyDefault(RecapConfig c, Option o, Object raw, List<String> problems) {
         if (raw == null) return;
+        if (o.kind == Option.Kind.CHOICE && Boolean.FALSE.equals(raw)) raw = "off"; // YAML reads a bare off as false
         String p = o.set(c, String.valueOf(raw).toLowerCase(Locale.ROOT).equals("default") ? o.getDefault() : String.valueOf(raw));
         if (p != null) problems.add("config.yml: player-defaults." + yamlKey(o.key) + ": " + friendly(p).trim());
     }

@@ -98,6 +98,8 @@ final class SelfTest {
                     && !DeathBreakdownPlugin.atLeast("none", "0.2.0"), "LogicLib version check");
             report.append("broken config ok; ");
 
+            report.append(SettingsSelfTest.run(plugin));
+
             boolean copy = RecapChat.copyLink("x", "y", "z") != null;
             report.append(copy ? "copy link ok; " : "no copy links before 1.15 (text instead); ");
 

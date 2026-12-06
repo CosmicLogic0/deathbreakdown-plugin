@@ -27,3 +27,62 @@ history-size: 5
 
 # Keep them in plugins/DeathBreakdown/history so they survive leaving and restarts (added in 1.1.0)
 save-history: true
+
+# ---------------------------------------------------------------------------------------------------------------
+# Added in 1.2.0: players change their own settings with /db settings (colors, death marker, action bar, sound).
+# Their choices are saved in plugins/DeathBreakdown/players. Everything below is off or unchanged by default.
+# ---------------------------------------------------------------------------------------------------------------
+
+# What players may pick. The limits win over what a player chose.
+player-settings:
+  # false = everyone uses player-defaults below, and /db settings only shows them
+  enabled: true
+  # the death marker (particles at the spot where you died; only you see yours)
+  allow-marker: true
+  # the "beam" marker style (a line of particles 32 blocks up)
+  allow-beam: true
+  # the action bar after you die: what killed you, how far and which way the spot is, how long ago
+  allow-action-bar: true
+  # a sound when the recap book opens
+  allow-sounds: true
+  # longest a marker may stay, in minutes (1-120)
+  max-marker-minutes: 30
+  # farthest a marker may be seen from, in blocks (8-256)
+  max-marker-range: 128
+  # how often markers and action bars may update at most, in ticks (1-40; 20 ticks = 1 second)
+  min-update-ticks: 5
+  # biggest dust particle (0.5-4)
+  max-particle-size: 2.0
+
+# What players start with, and what their "Reset to defaults" goes back to. Leave a line out to keep the built-in default.
+player-defaults:
+  # color preset: default, colorblind, high_contrast, soft, mono
+  color-preset: default
+  # single colors as hex codes, e.g. final-blow: "#FF8800". Names: title, info, summary, tip, muted, time, source,
+  # final-blow, damage, armor, enchants, other, health, link, marker, hud-text, hud-accent
+  colors: {}
+  # death marker: off, particles or beam
+  marker-style: "off"
+  # dust, flame, end_rod, happy_villager, heart, portal, crit (size and color only change dust)
+  marker-particle: dust
+  marker-size: 1.0
+  # blocks between particles (0.25-4)
+  marker-spacing: 0.5
+  marker-minutes: 5
+  marker-range: 64
+  # hide the marker once you get back to the spot
+  marker-until-reached: true
+  # the action bar (what killed you, distance and direction, time)
+  hud-enabled: false
+  hud-show-killer: true
+  hud-show-distance: true
+  hud-show-time: true
+  hud-show-coords: false
+  hud-compact: false
+  hud-minutes: 10
+  # marker and action bar update speed in ticks
+  update-ticks: 5
+  # a sound when the recap book opens: page, bell or xp; volume 0-100
+  sound-on-open: false
+  sound-kind: page
+  sound-volume: 100

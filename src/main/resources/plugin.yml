@@ -9,11 +9,14 @@ description: See exactly what killed you. Every hit from your last 10 seconds, i
 commands:
   deathbreakdown:
     description: Your last death recap. /deathbreakdown help lists everything.
-    usage: /<command> [help|history|show <n>|chat|book|copy|player <name>|reload]
+    usage: /<command> [help|history|show <n>|chat|book|copy|settings|player <name>|reload]
     aliases: [db]
 permissions:
   deathbreakdown.use:
     description: See your own death recap
+    default: true
+  deathbreakdown.settings:
+    description: Change your own colors, death marker, action bar and sound with /deathbreakdown settings
     default: true
   deathbreakdown.reload:
     description: Reload config.yml

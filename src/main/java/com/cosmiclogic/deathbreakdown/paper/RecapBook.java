@@ -1,6 +1,7 @@
 package com.cosmiclogic.deathbreakdown.paper;
 
 import com.cosmiclogic.deathbreakdown.core.Hit;
+import com.cosmiclogic.deathbreakdown.core.Palette;
 import com.cosmiclogic.deathbreakdown.core.Recap;
 import com.cosmiclogic.deathbreakdown.core.RecapConfig;
 import com.cosmiclogic.deathbreakdown.core.RecapText;
@@ -18,6 +19,9 @@ final class RecapBook {
     private RecapBook() {}
 
     private static final int MAX_PAGES = 50;
+
+    /** A book color: the player's own typed-in color if they set one, otherwise the book's readable default. */
+    private static String B(RecapConfig v, Palette.Slot slot, String def) { return PaperColors.book(v, slot, def); }
 
     /** Opens the book. Returns false where the server can't open books (Paper 1.12.2 / 1.13). */
     static boolean open(Player p, Recap r, RecapConfig v) {
@@ -61,7 +65,7 @@ final class RecapBook {
         if (!tip.isEmpty() && lines(first) > PAGE_LINES) first = summary(r, v, tip, false);
         if (!tip.isEmpty() && lines(first) > PAGE_LINES) {
             pages.add(summary(r, v, "", true));
-            pages.add("§6§lTip§r\n\n§0" + tip);
+            pages.add(B(v, Palette.Slot.TITLE, "§6") + "§lTip§r\n\n" + B(v, Palette.Slot.TIP, "§0") + tip);
         } else {
             pages.add(first);
         }
@@ -70,19 +74,19 @@ final class RecapBook {
         for (Hit h : r.hits) {
             if (pages.size() >= MAX_PAGES) break;
             StringBuilder b = new StringBuilder();
-            b.append(h.finalBlow ? "§4§lFINAL BLOW§r\n" : "§0§lHit " + n + "§r\n");
-            b.append("§8").append(RecapText.time(h, r)).append("§r\n\n");
-            b.append("§0").append(cut(RecapText.source(h), 40)).append("\n§8").append(com.cosmiclogic.deathbreakdown.core.DamageLabels.label(h.typeId)).append("§r\n\n");
-            b.append("§0Damage: §c").append(RecapText.amount(h.raw, v.hearts)).append('\n');
-            if (v.showArmor && h.armor > 0.005F) b.append("§0Armor: §8-").append(RecapText.amount(h.armor, v.hearts)).append('\n');
-            if (v.showEnchants && h.enchants > 0.005F) b.append("§0Enchants: §5-").append(RecapText.amount(h.enchants, v.hearts)).append('\n');
+            b.append(h.finalBlow ? B(v, Palette.Slot.FINAL_BLOW, "§4") + "§lFINAL BLOW§r\n" : "§0§lHit " + n + "§r\n");
+            b.append(B(v, Palette.Slot.TIME, "§8")).append(RecapText.time(h, r)).append("§r\n\n");
+            b.append(B(v, Palette.Slot.SOURCE, "§0")).append(cut(RecapText.source(h), 40)).append("\n" + B(v, Palette.Slot.MUTED, "§8")).append(com.cosmiclogic.deathbreakdown.core.DamageLabels.label(h.typeId)).append("§r\n\n");
+            b.append("§0Damage: " + B(v, Palette.Slot.DAMAGE, "§c")).append(RecapText.amount(h.raw, v.hearts)).append('\n');
+            if (v.showArmor && h.armor > 0.005F) b.append("§0Armor: " + B(v, Palette.Slot.ARMOR, "§8") + "-").append(RecapText.amount(h.armor, v.hearts)).append('\n');
+            if (v.showEnchants && h.enchants > 0.005F) b.append("§0Enchants: " + B(v, Palette.Slot.ENCHANTS, "§5") + "-").append(RecapText.amount(h.enchants, v.hearts)).append('\n');
             if (v.showOther) {
-                if (h.effects > 0.005F) b.append("§0Resistance: §1-").append(RecapText.amount(h.effects, v.hearts)).append('\n');
-                if (h.absorbed > 0.005F) b.append("§0Absorption: §6-").append(RecapText.amount(h.absorbed, v.hearts)).append('\n');
-                if (h.blocked > 0.005F) b.append("§0Shield: §1-").append(RecapText.amount(h.blocked, v.hearts)).append('\n');
+                if (h.effects > 0.005F) b.append("§0Resistance: " + B(v, Palette.Slot.OTHER, "§1") + "-").append(RecapText.amount(h.effects, v.hearts)).append('\n');
+                if (h.absorbed > 0.005F) b.append("§0Absorption: " + B(v, Palette.Slot.OTHER, "§6") + "-").append(RecapText.amount(h.absorbed, v.hearts)).append('\n');
+                if (h.blocked > 0.005F) b.append("§0Shield: " + B(v, Palette.Slot.OTHER, "§1") + "-").append(RecapText.amount(h.blocked, v.hearts)).append('\n');
             }
-            b.append("§0Lost: §4").append(RecapText.amount(h.dealt, v.hearts)).append('\n');
-            if (v.showHealthLeft) b.append("§0Left: §2").append(RecapText.amount(Math.max(0, h.healthAfter), v.hearts));
+            b.append("§0Lost: " + B(v, Palette.Slot.DAMAGE, "§4")).append(RecapText.amount(h.dealt, v.hearts)).append('\n');
+            if (v.showHealthLeft) b.append("§0Left: " + B(v, Palette.Slot.HEALTH, "§2")).append(RecapText.amount(Math.max(0, h.healthAfter), v.hearts));
             pages.add(b.toString());
             n++;
         }
@@ -91,16 +95,16 @@ final class RecapBook {
 
     static String summary(Recap r, RecapConfig v, String tip, boolean roomy) {
         StringBuilder first = new StringBuilder();
-        first.append("§6§lDeath Breakdown§r\n").append(roomy ? "\n" : "");
-        first.append("§8").append(cut(r.deathMessage, 120)).append("§r\n").append(roomy ? "\n" : "");
+        first.append(B(v, Palette.Slot.TITLE, "§6") + "§lDeath Breakdown§r\n").append(roomy ? "\n" : "");
+        first.append(B(v, Palette.Slot.INFO, "§8")).append(cut(r.deathMessage, 120)).append("§r\n").append(roomy ? "\n" : "");
         Hit fb = r.finalBlow();
-        if (fb != null) first.append("§0Final blow:\n§4").append(cut(RecapText.source(fb), 40)).append("§r\n").append(roomy ? "\n" : "");
+        if (fb != null) first.append("§0Final blow:\n" + B(v, Palette.Slot.FINAL_BLOW, "§4")).append(cut(RecapText.source(fb), 40)).append("§r\n").append(roomy ? "\n" : "");
         first.append("§0Hits: ").append(r.hits.size()).append('\n');
-        first.append("§0Damage: §c").append(RecapText.amount(r.totalRaw(), v.hearts)).append('\n');
-        if (v.showArmor) first.append("§0Armor: §8-").append(RecapText.amount(r.totalArmor(), v.hearts)).append('\n');
-        if (v.showEnchants) first.append("§0Enchants: §5-").append(RecapText.amount(r.totalEnchants(), v.hearts)).append('\n');
-        if (v.showOther && r.totalOther() > 0.005F) first.append("§0Other: §1-").append(RecapText.amount(r.totalOther(), v.hearts)).append('\n');
-        if (!tip.isEmpty()) first.append("\n§6").append(tip);
+        first.append("§0Damage: " + B(v, Palette.Slot.DAMAGE, "§c")).append(RecapText.amount(r.totalRaw(), v.hearts)).append('\n');
+        if (v.showArmor) first.append("§0Armor: " + B(v, Palette.Slot.ARMOR, "§8") + "-").append(RecapText.amount(r.totalArmor(), v.hearts)).append('\n');
+        if (v.showEnchants) first.append("§0Enchants: " + B(v, Palette.Slot.ENCHANTS, "§5") + "-").append(RecapText.amount(r.totalEnchants(), v.hearts)).append('\n');
+        if (v.showOther && r.totalOther() > 0.005F) first.append("§0Other: " + B(v, Palette.Slot.OTHER, "§1") + "-").append(RecapText.amount(r.totalOther(), v.hearts)).append('\n');
+        if (!tip.isEmpty()) first.append("\n" + B(v, Palette.Slot.TIP, "§6")).append(tip);
         return first.toString();
     }
 

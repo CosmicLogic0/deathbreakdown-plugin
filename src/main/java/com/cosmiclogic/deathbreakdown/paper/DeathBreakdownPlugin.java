@@ -36,7 +36,10 @@ public final class DeathBreakdownPlugin extends JavaPlugin implements Listener {
     static final String PREFIX = "&6[Death Breakdown]&r";
 
     final HitLog hits = new HitLog(10_000L);
+    /** The server's defaults (also what the console sees). Each player's own settings: {@link #settings}. */
     RecapConfig view = new RecapConfig();
+    PlayerSettings settings;
+    PaperMarker marker;
     boolean chatOnDeath = true, bookOnRespawn = false;
     /** What was wrong in config.yml on the last load (shown in the console and by /db reload). */
     final List<String> problems = new ArrayList<String>();
@@ -54,8 +57,11 @@ public final class DeathBreakdownPlugin extends JavaPlugin implements Listener {
             Bukkit.getPluginManager().disablePlugin(this);
             return;
         }
+        settings = new PlayerSettings(new File(getDataFolder(), "players"));
+        marker = new PaperMarker(this);
         loadSettings();
         Bukkit.getPluginManager().registerEvents(this, this);
+        Bukkit.getScheduler().runTaskTimer(this, marker, 1L, 1L);
         for (Player p : Bukkit.getOnlinePlayers()) loadHistory(p.getUniqueId()); // after /reload
         getLogger().info("Death Breakdown (Paper) " + getDescription().getVersion() + " running on Minecraft "
                 + LogicVersion.current() + " (damage parts: " + PaperDamage.mode() + ", LogicLib " + libVersion + ")");
@@ -88,7 +94,27 @@ public final class DeathBreakdownPlugin extends JavaPlugin implements Listener {
         v.showTip = c.getBoolean("show-tip", true);
         v.historySize = range(c, "history-size", 5, 1, 20);
         v.saveHistory = c.getBoolean("save-history", true);
+        // 1.2.0: what players start with for the new settings, and the limits on what they can pick.
+        PlayerSettings.readDefaults(c.getConfigurationSection("player-defaults"), v, problems);
+        PlayerSettings.Limits l = new PlayerSettings.Limits();
+        l.enabled = c.getBoolean("player-settings.enabled", true);
+        l.allowMarker = c.getBoolean("player-settings.allow-marker", true);
+        l.allowBeam = c.getBoolean("player-settings.allow-beam", true);
+        l.allowActionBar = c.getBoolean("player-settings.allow-action-bar", true);
+        l.allowSounds = c.getBoolean("player-settings.allow-sounds", true);
+        l.maxMarkerMinutes = range(c, "player-settings.max-marker-minutes", 30, 1, 120);
+        l.maxMarkerRange = range(c, "player-settings.max-marker-range", 128, 8, 256);
+        l.minUpdateTicks = range(c, "player-settings.min-update-ticks", 5, 1, 40);
+        double size = c.getDouble("player-settings.max-particle-size", 2.0);
+        l.maxParticleSize = Math.max(0.5, Math.min(4.0, size));
+        if (l.maxParticleSize != size) {
+            String msg = "config.yml: 'player-settings.max-particle-size' is " + size + ", outside 0.5-4. Using " + l.maxParticleSize + ".";
+            problems.add(msg);
+            getLogger().warning(msg);
+        }
+        for (String p : problems) if (p.startsWith("config.yml: player-defaults")) getLogger().warning(p);
         view = v;
+        settings.configure(v, l);
         hits.setWindowMs(v.windowMs());
         hits.setHistorySize(v.historySize);
         chatOnDeath = c.getBoolean("chat-on-death", true);
@@ -139,10 +165,11 @@ public final class DeathBreakdownPlugin extends JavaPlugin implements Listener {
         Hit fallback = PaperDamage.fallback(p);
         final Recap r = hits.onDeath(p.getUniqueId(), p.getName(), msg == null ? "" : msg, System.currentTimeMillis(), fallback);
         saveHistory(p.getUniqueId());
+        marker.onDeath(p, r);
         if (!chatOnDeath) return;
         // Next tick, so the line shows under the death message.
         Bukkit.getScheduler().runTask(this, new Runnable() {
-            @Override public void run() { if (p.isOnline()) RecapChat.send(p, r, view); }
+            @Override public void run() { if (p.isOnline()) RecapChat.send(p, r, settings.of(p.getUniqueId())); }
         });
     }
 
@@ -153,7 +180,7 @@ public final class DeathBreakdownPlugin extends JavaPlugin implements Listener {
         final Recap r = hits.last(p.getUniqueId());
         if (r == null) return;
         Bukkit.getScheduler().runTaskLater(this, new Runnable() {
-            @Override public void run() { if (p.isOnline()) RecapBook.open(p, r, view); }
+            @Override public void run() { if (p.isOnline()) openBook(p, r); }
         }, 5L);
     }
 
@@ -165,69 +192,151 @@ public final class DeathBreakdownPlugin extends JavaPlugin implements Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent e) {
         hits.forget(e.getPlayer().getUniqueId()); // live hits only; the history stays for /db after rejoining
+        settings.forget(e.getPlayer().getUniqueId()); // read again from their file next time
+    }
+
+    /** The book with this player's settings (and their sound); false where books can't be opened (1.12.2 / 1.13). */
+    boolean openBook(Player p, Recap r) {
+        RecapConfig c = settings.of(p.getUniqueId());
+        boolean ok = RecapBook.open(p, r, c);
+        if (ok) PaperMarker.playSound(p, c);
+        return ok;
+    }
+
+    /** "[Death Breakdown]" in the player's title color. */
+    String prefix(CommandSender s) {
+        if (!(s instanceof Player)) return PREFIX;
+        return PaperColors.col(settings.of(((Player) s).getUniqueId()), com.cosmiclogic.deathbreakdown.core.Palette.Slot.TITLE, "&6")
+                + "[Death Breakdown]&r";
+    }
+
+    /** "/db settings ...": the menu, set, reset and preview. */
+    private void settingsCommand(Player p, String label, String[] args) {
+        if (!p.hasPermission("deathbreakdown.settings")) { LogicText.send(p, prefix(p), "&cNo permission."); return; }
+        String sub = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "";
+        UUID id = p.getUniqueId();
+        if (sub.equals("set") && args.length >= 3) {
+            if (!settings.limits.enabled) { SettingsMenu.show(p, settings, PlayerSettings.GENERAL); return; }
+            StringBuilder v = new StringBuilder();
+            for (int i = 3; i < args.length; i++) v.append(i > 3 ? " " : "").append(args[i]);
+            String problem = settings.set(id, args[2], v.toString());
+            com.cosmiclogic.deathbreakdown.core.Option o = PlayerSettings.find(args[2]);
+            if (problem != null) LogicText.send(p, prefix(p), "&e" + problem);
+            if (o != null) {
+                SettingsMenu.show(p, settings, PlayerSettings.page(o));
+                if (o.key.equals("soundOnOpen") || o.key.equals("soundKind") || o.key.equals("soundVolume")) PaperMarker.playSound(p, settings.of(id));
+            }
+            return;
+        }
+        if (sub.equals("reset")) {
+            settings.reset(id);
+            LogicText.send(p, prefix(p), "&aYour settings are back to the server's defaults.");
+            SettingsMenu.show(p, settings, PlayerSettings.GENERAL);
+            return;
+        }
+        if (sub.equals("preview")) {
+            String page = args.length > 2 ? SettingsMenu.page(args[2]) : null;
+            RecapConfig c = settings.of(id);
+            Recap sample = SettingsMenu.sample();
+            RecapChat.send(p, sample, c);
+            if (PlayerSettings.ACTION_BAR.equals(page) || c.hudEnabled) {
+                com.cosmiclogic.deathbreakdown.core.DeathSpot s = new com.cosmiclogic.deathbreakdown.core.DeathSpot(0, 64, 0, "", System.currentTimeMillis() - 95_000, "Zombie (Iron Sword)");
+                RecapConfig on = c.copy();
+                on.hudMinutes = 120;
+                PaperMarker.actionBar(p, PaperMarker.actionBarText(s.hudLines(on, 12, "\u2197", System.currentTimeMillis()), c));
+            }
+            if (PlayerSettings.MARKER.equals(page)) {
+                org.bukkit.Location l = p.getLocation();
+                RecapConfig m = c.copy();
+                if (m.markerStyle.equals("off")) m.markerStyle = "particles";
+                double yaw = Math.toRadians(l.getYaw());
+                com.cosmiclogic.deathbreakdown.core.DeathSpot s = new com.cosmiclogic.deathbreakdown.core.DeathSpot(
+                        l.getX() - Math.sin(yaw) * 3, l.getY(), l.getZ() + Math.cos(yaw) * 3, "", 0, "");
+                for (double[] pt : s.markerPoints(m)) PaperMarker.particle(p, m, pt[0], pt[1], pt[2]);
+            }
+            if (PlayerSettings.SOUND.equals(page)) {
+                RecapConfig snd = c.copy();
+                snd.soundOnOpen = true;
+                PaperMarker.playSound(p, snd);
+            }
+            return;
+        }
+        String page = sub.isEmpty() ? PlayerSettings.GENERAL : SettingsMenu.page(sub);
+        if (page == null) {
+            LogicText.send(p, prefix(p), "&7Pages: general, colors, marker, action-bar, sound. Or /" + label + " settings set <setting> <value>.");
+            return;
+        }
+        SettingsMenu.show(p, settings, page);
     }
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         String sub = args.length > 0 ? args[0].toLowerCase(Locale.ROOT) : "";
         if (sub.equals("help")) { help(sender, label); return true; }
+        if (sub.equals("settings")) {
+            if (!(sender instanceof Player)) { LogicText.send(sender, prefix(sender), "Settings are per player. The server defaults and limits are in config.yml."); return true; }
+            settingsCommand((Player) sender, label, args);
+            return true;
+        }
         if (sub.equals("reload")) {
-            if (!sender.hasPermission("deathbreakdown.reload")) { LogicText.send(sender, PREFIX, "&cNo permission."); return true; }
+            if (!sender.hasPermission("deathbreakdown.reload")) { LogicText.send(sender, prefix(sender), "&cNo permission."); return true; }
             loadSettings();
-            if (problems.isEmpty()) LogicText.send(sender, PREFIX, "&aConfig reloaded.");
+            if (problems.isEmpty()) LogicText.send(sender, prefix(sender), "&aConfig reloaded.");
             else {
-                LogicText.send(sender, PREFIX, "&eConfig reloaded with " + problems.size() + " fix(es):");
+                LogicText.send(sender, prefix(sender), "&eConfig reloaded with " + problems.size() + " fix(es):");
                 for (String p : problems) LogicText.send(sender, " &e- " + p);
             }
             return true;
         }
         if (sub.equals("selftest")) {
-            if (!sender.isOp() && sender instanceof Player) { LogicText.send(sender, PREFIX, "&cNo permission."); return true; }
+            if (!sender.isOp() && sender instanceof Player) { LogicText.send(sender, prefix(sender), "&cNo permission."); return true; }
             SelfTest.run(this, sender);
             return true;
         }
         if (sub.equals("player")) {
-            if (!sender.hasPermission("deathbreakdown.others")) { LogicText.send(sender, PREFIX, "&cNo permission."); return true; }
-            if (args.length < 2) { LogicText.send(sender, PREFIX, "&7Usage: /" + label + " player <name>"); return true; }
+            if (!sender.hasPermission("deathbreakdown.others")) { LogicText.send(sender, prefix(sender), "&cNo permission."); return true; }
+            if (args.length < 2) { LogicText.send(sender, prefix(sender), "&7Usage: /" + label + " player <name>"); return true; }
             Player target = Bukkit.getPlayerExact(args[1]);
-            if (target == null) { LogicText.send(sender, PREFIX, "&c" + args[1] + " isn't online."); return true; }
+            if (target == null) { LogicText.send(sender, prefix(sender), "&c" + args[1] + " isn't online."); return true; }
             Recap r = hits.last(target.getUniqueId());
-            if (r == null) { LogicText.send(sender, PREFIX, "&7" + target.getName() + " has no death recap yet."); return true; }
-            if (sender instanceof Player) RecapChat.send((Player) sender, r, view);
+            if (r == null) { LogicText.send(sender, prefix(sender), "&7" + target.getName() + " has no death recap yet."); return true; }
+            if (sender instanceof Player) RecapChat.send((Player) sender, r, settings.of(((Player) sender).getUniqueId()));
             else for (String line : RecapText.plainText(r, view.hearts).split("\n")) sender.sendMessage(line);
             return true;
         }
-        if (!(sender instanceof Player)) { LogicText.send(sender, PREFIX, "Only players have a death recap. Try /" + label + " player <name>."); return true; }
+        if (!(sender instanceof Player)) { LogicText.send(sender, prefix(sender), "Only players have a death recap. Try /" + label + " player <name>."); return true; }
         Player p = (Player) sender;
+        RecapConfig view = settings.of(p.getUniqueId());
         List<Recap> history = hits.history(p.getUniqueId());
-        if (history.isEmpty()) { LogicText.send(p, PREFIX, "&7No death recap yet. It appears here after you die (/" + label + " help)."); return true; }
+        if (history.isEmpty()) { LogicText.send(p, prefix(p), "&7No death recap yet. It appears here after you die (/" + label + " help)."); return true; }
         Recap r = history.get(history.size() - 1);
         if (sub.equals("history")) { RecapChat.sendHistory(p, history, view); return true; }
         if (sub.equals("show")) {
             int n = 1;
             try { n = Integer.parseInt(args.length > 1 ? args[1] : "1"); } catch (NumberFormatException ignored) {}
             if (n < 1 || n > history.size()) {
-                LogicText.send(p, PREFIX, "&7You have " + history.size() + (history.size() == 1 ? " death" : " deaths") + " saved. /" + label + " history lists them.");
+                LogicText.send(p, prefix(p), "&7You have " + history.size() + (history.size() == 1 ? " death" : " deaths") + " saved. /" + label + " history lists them.");
                 return true;
             }
             r = history.get(history.size() - n);
-            if (!RecapBook.open(p, r, view)) RecapChat.sendFull(p, r, view);
+            if (!openBook(p, r)) RecapChat.sendFull(p, r, view);
             return true;
         }
         if (sub.equals("copy")) { RecapChat.sendCopy(p, r, view); return true; }
         if (sub.equals("chat")) RecapChat.send(p, r, view);
-        else if (!RecapBook.open(p, r, view)) RecapChat.sendFull(p, r, view);
+        else if (!openBook(p, r)) RecapChat.sendFull(p, r, view);
         return true;
     }
 
     private void help(CommandSender s, String label) {
         String c = "/" + label;
-        LogicText.send(s, PREFIX, "&fSee exactly what killed you.");
+        LogicText.send(s, prefix(s), "&fSee exactly what killed you.");
         LogicText.send(s, " &b" + c + " &7- your last death recap (a book; in chat on 1.12-1.13)");
         LogicText.send(s, " &b" + c + " chat &7- the one-line summary again, with [details] on hover");
         LogicText.send(s, " &b" + c + " history &7- your last " + view.historySize + " deaths, click one to open it");
         LogicText.send(s, " &b" + c + " show <number> &7- open one from the history (1 = newest)");
         LogicText.send(s, " &b" + c + " copy &7- copy your last recap as text");
+        if (s.hasPermission("deathbreakdown.settings")) LogicText.send(s, " &b" + c + " settings &7- your colors, death marker, action bar and sound");
         if (s.hasPermission("deathbreakdown.others")) LogicText.send(s, " &b" + c + " player <name> &7- another player's last recap");
         if (s.hasPermission("deathbreakdown.reload")) LogicText.send(s, " &b" + c + " reload &7- reload config.yml");
     }
