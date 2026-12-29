@@ -9,13 +9,21 @@ public final class Recap {
     public final long timeMs;
     public final long windowMs;
     public final List<Hit> hits; // oldest first; the last one is the final blow
+    /** What the player wore and held when they died (1.3.0); empty if nothing, or if an older version made this recap. */
+    public final List<Gear> gear;
 
     public Recap(String victim, String deathMessage, long timeMs, long windowMs, List<Hit> hits) {
+        this(victim, deathMessage, timeMs, windowMs, hits, null);
+    }
+
+    public Recap(String victim, String deathMessage, long timeMs, long windowMs, List<Hit> hits, List<Gear> gear) {
         this.victim = victim == null ? "" : victim;
         this.deathMessage = deathMessage == null ? "" : deathMessage;
         this.timeMs = timeMs;
         this.windowMs = windowMs;
         this.hits = hits;
+        this.gear = gear == null ? java.util.Collections.<Gear>emptyList()
+                : java.util.Collections.unmodifiableList(new java.util.ArrayList<Gear>(gear));
     }
 
     public Hit finalBlow() { return hits.isEmpty() ? null : hits.get(hits.size() - 1); }

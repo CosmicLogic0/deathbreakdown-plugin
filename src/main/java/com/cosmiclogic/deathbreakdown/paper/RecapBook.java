@@ -1,5 +1,6 @@
 package com.cosmiclogic.deathbreakdown.paper;
 
+import com.cosmiclogic.deathbreakdown.core.Gear;
 import com.cosmiclogic.deathbreakdown.core.Hit;
 import com.cosmiclogic.deathbreakdown.core.Palette;
 import com.cosmiclogic.deathbreakdown.core.Recap;
@@ -14,7 +15,7 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 
-/** The book version: a summary page, then one page per hit. Opened directly, nothing goes into the inventory. */
+/** The book version: a summary page, the gear you had on, then one page per hit. Opened directly, nothing goes into the inventory. */
 final class RecapBook {
     private RecapBook() {}
 
@@ -70,6 +71,8 @@ final class RecapBook {
             pages.add(first);
         }
 
+        if (v.showGear) pages.addAll(gearPages(r, v));
+
         int n = 1;
         for (Hit h : r.hits) {
             if (pages.size() >= MAX_PAGES) break;
@@ -91,6 +94,29 @@ final class RecapBook {
             n++;
         }
         return pages;
+    }
+
+    /** What the player wore and held; a new page starts when the next item doesn't fit any more. */
+    static List<String> gearPages(Recap r, RecapConfig v) {
+        List<String> out = new ArrayList<String>();
+        if (r.gear.isEmpty()) return out;
+        String title = B(v, Palette.Slot.TITLE, "§6") + "§lYour gear§r\n", page = title;
+        for (Gear g : r.gear) {
+            StringBuilder b = new StringBuilder("\n§0").append(cut(g.name, 40));
+            if (!g.enchants.isEmpty()) {
+                StringBuilder e = new StringBuilder();
+                for (String s : g.enchants) e.append(e.length() == 0 ? "" : ", ").append(s);
+                b.append("\n").append(B(v, Palette.Slot.ENCHANTS, "§5")).append(cut(e.toString(), 150));
+            }
+            if (g.maxDamage > 0) b.append("\n").append(B(v, Palette.Slot.MUTED, "§8")).append(g.usesLeft()).append(" / ").append(g.maxDamage).append(" uses left");
+            if (!page.equals(title) && lines(page + b) > PAGE_LINES) {
+                out.add(page);
+                page = title;
+            }
+            page += b;
+        }
+        out.add(page);
+        return out;
     }
 
     static String summary(Recap r, RecapConfig v, String tip, boolean roomy) {

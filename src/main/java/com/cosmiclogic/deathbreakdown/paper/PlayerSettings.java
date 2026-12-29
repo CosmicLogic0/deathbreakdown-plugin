@@ -41,7 +41,7 @@ final class PlayerSettings {
 
     static {
         List<String> keys = new ArrayList<String>(Arrays.asList("hearts", "showTip", "showArmor", "showEnchants", "showOther",
-                "showHealthLeft", "updateTicks", "colorPreset"));
+                "showHealthLeft", "showGear", "updateTicks", "colorPreset"));
         for (Palette.Slot s : SLOTS) keys.add(s.key());
         keys.addAll(Arrays.asList("markerStyle", "markerParticle", "markerSize", "markerSpacing", "markerMinutes", "markerRange",
                 "markerUntilReached", "hudEnabled", "hudShowKiller", "hudShowDistance", "hudShowTime", "hudShowCoords",
@@ -81,6 +81,7 @@ final class PlayerSettings {
         if (o.key.equals("showEnchants")) return "Line: Enchants";
         if (o.key.equals("showOther")) return "Line: Other";
         if (o.key.equals("showHealthLeft")) return "Line: Health left";
+        if (o.key.equals("showGear")) return "Line: Gear";
         if (o.key.equals("updateTicks")) return "Update speed";
         return o.label;
     }
@@ -90,7 +91,8 @@ final class PlayerSettings {
         if (o.key.equals("hudCompact")) return "A shorter action bar line.";
         if (o.key.startsWith("hudShow")) return o.help.replace("Show ", "Put ").replace(".", " in the action bar.");
         if (o.key.equals("updateTicks")) return "How often the death marker and action bar update, in ticks (20 ticks = 1 second).";
-        if (o.key.equals("showArmor") || o.key.equals("showEnchants") || o.key.equals("showOther") || o.key.equals("showHealthLeft"))
+        if (o.key.equals("showArmor") || o.key.equals("showEnchants") || o.key.equals("showOther") || o.key.equals("showHealthLeft")
+                || o.key.equals("showGear"))
             return o.help + " (in the details and the book)";
         return o.help;
     }

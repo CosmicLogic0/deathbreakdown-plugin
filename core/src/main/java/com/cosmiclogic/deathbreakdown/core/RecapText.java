@@ -169,6 +169,18 @@ public final class RecapText {
         return out;
     }
 
+    /** "Wearing Iron Helmet (Protection IV), Iron Boots. Holding Iron Sword.", or "" when there's nothing to say. */
+    public static String gearLine(Recap r) {
+        StringBuilder worn = new StringBuilder(), held = new StringBuilder();
+        for (Gear g : r.gear) {
+            StringBuilder b = g.worn() ? worn : held;
+            b.append(b.length() == 0 ? "" : ", ").append(g.text());
+        }
+        String out = worn.length() == 0 ? "" : "Wearing " + worn + ".";
+        if (held.length() > 0) out += (out.isEmpty() ? "" : " ") + "Holding " + held + ".";
+        return out;
+    }
+
     /** The whole recap as plain text, for copying into Discord or a bug report. */
     public static String plainText(Recap r, boolean hearts) {
         StringBuilder b = new StringBuilder();
@@ -176,6 +188,8 @@ public final class RecapText {
         b.append(summary(r, hearts)).append('\n');
         String tip = tip(r);
         if (!tip.isEmpty()) b.append(tip).append('\n');
+        String gear = gearLine(r);
+        if (!gear.isEmpty()) b.append(gear).append('\n');
         for (Hit h : r.hits) {
             b.append(h.finalBlow ? "> " : "  ").append(time(h, r)).append("  ").append(source(h))
                     .append("  [").append(DamageLabels.label(h.typeId)).append("]  ").append(amount(h.raw, hearts));

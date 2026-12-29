@@ -579,4 +579,58 @@ public final class CoreTest {
         hits.add(new Hit(2000, "Zombie", "Iron Sword", Hit.Kind.MOB, "mob", 9, 3, 1, 0, 0, 0, 5, 0, true));
         return new Recap("Steve", "Steve was slain by Zombie", 2000, 10_000, hits);
     }
+
+    // ---- 1.3.0: the gear you had on ----
+
+    static List<Gear> sampleGear() {
+        List<Gear> g = new ArrayList<Gear>();
+        g.add(new Gear(Gear.Slot.HEAD, "minecraft:iron_helmet", "Iron Helmet", 65, 165, java.util.Arrays.asList("Protection IV", "Unbreaking III")));
+        g.add(new Gear(Gear.Slot.MAINHAND, "minecraft:diamond_sword", "\u00a7bMy\tSword\n\\ \u001e\u001fx", 0, 1561, null));
+        g.add(new Gear(Gear.Slot.OFFHAND, "minecraft:torch", "Torch", 0, 0, null));
+        return g;
+    }
+
+    public static void testGearRoundTrip() {
+        Recap p = sampleRecap();
+        Recap r = new Recap(p.victim, p.deathMessage, p.timeMs, p.windowMs, p.hits, sampleGear());
+        for (String s : new String[]{RecapCodec.encodeDeath(r), RecapCodec.encodeReplay(r)}) {
+            Recap b = RecapCodec.decode(s);
+            eq(3, b.gear.size());
+            eq(p.hits.size(), b.hits.size());
+            eq("minecraft:iron_helmet", b.gear.get(0).id);
+            eq("Iron Helmet (Protection IV, Unbreaking III)", b.gear.get(0).text());
+            eq(100, b.gear.get(0).usesLeft());
+            eq("MySword\\ x", b.gear.get(1).name); // color codes and control characters are gone
+            eq("Torch", b.gear.get(2).lines().get(b.gear.get(2).lines().size() - 1)); // can't break: no durability line
+        }
+        eq(Boolean.TRUE, RecapCodec.isDeath(RecapCodec.encodeDeath(r)));
+        // through the history file too
+        List<Recap> saved = new ArrayList<Recap>();
+        saved.add(p); saved.add(r);
+        List<Recap> back = RecapStore.decodeAll(RecapStore.encodeAll(saved));
+        eq(0, back.get(0).gear.size());
+        eq(3, back.get(1).gear.size());
+    }
+
+    public static void testGearOldAndBroken() {
+        eq(0, RecapCodec.decode(RecapCodec.encodeDeath(sampleRecap())).gear.size()); // 1.2.0 recap: no gear field
+        eq(0, Gear.decode("nonsense").size());
+        eq(0, Gear.decode("TAIL\u001fa\u001fb\u001f0\u001f0\u001f").size());
+        eq(0, Gear.decode("HEAD\u001fa\u001fb\u001fbanana\u001f0\u001f").size());
+        StringBuilder many = new StringBuilder();
+        for (int i = 0; i < 50; i++) many.append(i == 0 ? "" : "\u001e").append("HEAD\u001fa\u001fb\u001f0\u001f0\u001f");
+        eq(6, Gear.decode(many.toString()).size());
+        StringBuilder longName = new StringBuilder();
+        for (int i = 0; i < 500; i++) longName.append('x');
+        eq(60, new Gear(Gear.Slot.HEAD, "a", longName.toString(), 0, 0, null).name.length());
+    }
+
+    public static void testGearText() {
+        Recap p = sampleRecap();
+        eq("", RecapText.gearLine(p));
+        Recap r = new Recap(p.victim, p.deathMessage, p.timeMs, p.windowMs, p.hits, sampleGear());
+        eq("Wearing Iron Helmet (Protection IV, Unbreaking III). Holding MySword\\ x, Torch.", RecapText.gearLine(r));
+        yes(RecapText.plainText(r, true).contains("Wearing Iron Helmet"), "copy text has the gear");
+        yes(!RecapText.plainText(p, true).contains("Wearing"), "no gear, no line");
+    }
 }

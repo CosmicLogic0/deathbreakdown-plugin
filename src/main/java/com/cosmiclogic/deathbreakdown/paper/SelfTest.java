@@ -1,5 +1,6 @@
 package com.cosmiclogic.deathbreakdown.paper;
 
+import com.cosmiclogic.deathbreakdown.core.Gear;
 import com.cosmiclogic.deathbreakdown.core.Hit;
 import com.cosmiclogic.deathbreakdown.core.HitLog;
 import com.cosmiclogic.deathbreakdown.core.Recap;
@@ -27,7 +28,28 @@ final class SelfTest {
             log.add(id, new Hit(now - 3000, "Skeleton", "Bow", Hit.Kind.PROJECTILE, "PROJECTILE", 6, 2, 1, 0, 0, 0, 3, 17, false));
             log.add(id, new Hit(now - 1000, "Lava", "", Hit.Kind.ENVIRONMENT, "LAVA", 4, 0, 0, 0, 2, 0, 2, 15, false));
             log.add(id, new Hit(now, "Zombie", "Iron Sword", Hit.Kind.MOB, "ENTITY_ATTACK", 20, 5, 2, 1, 0, 0, 12, 0, false));
-            Recap r = log.onDeath(id, "Tester", "Tester was slain by Zombie", now, null);
+            // 1.3.0: the gear someone had on, read from real items of this version
+            ItemStack helmet = new ItemStack(org.bukkit.Material.IRON_HELMET);
+            helmet.setDurability((short) 65);
+            helmet.addUnsafeEnchantment(protection(), 4);
+            java.util.List<Gear> gear = new java.util.ArrayList<Gear>();
+            gear.add(PaperGear.of(Gear.Slot.HEAD, helmet));
+            gear.add(PaperGear.of(Gear.Slot.MAINHAND, new ItemStack(org.bukkit.Material.IRON_SWORD)));
+            check(PaperGear.of(Gear.Slot.OFFHAND, new ItemStack(org.bukkit.Material.AIR)) == null, "empty slot is left out");
+            check(gear.get(0).text().equals("Iron Helmet (Protection IV)") && gear.get(0).damage == 65 && gear.get(0).maxDamage > 100,
+                    "gear: " + gear.get(0).text() + " " + gear.get(0).damage + "/" + gear.get(0).maxDamage);
+            Recap r = log.onDeath(id, "Tester", "Tester was slain by Zombie", now, null, gear);
+            check(com.cosmiclogic.deathbreakdown.core.RecapCodec.decode(com.cosmiclogic.deathbreakdown.core.RecapCodec.encodeReplay(r)).gear.size() == 2, "gear saved");
+            check(RecapChat.hoverText(r, plugin.view).contains("Wearing Iron Helmet (Protection IV)") == plugin.view.showGear, "gear in the hover");
+            // the fullest gear there can be still fits its pages
+            java.util.List<Gear> full = new java.util.ArrayList<Gear>();
+            java.util.List<String> ench = new java.util.ArrayList<String>();
+            for (int i = 0; i < 12; i++) ench.add("Projectile Protection IV");
+            for (Gear.Slot s : Gear.Slot.values()) full.add(new Gear(s, "minecraft:netherite_boots", "A very long item name someone typed at an anvil", 5, 481, ench));
+            java.util.List<String> gearPages = RecapBook.gearPages(new Recap("Tester", "x", now, 10_000, r.hits, full), plugin.view);
+            check(gearPages.size() >= 2 && gearPages.size() <= 6, "gear pages = " + gearPages.size());
+            for (String page : gearPages) check(RecapBook.lines(page) <= RecapBook.PAGE_LINES, "gear page fits: " + page.replace('\n', '/'));
+            report.append("gear ok; ");
             check(r.hits.size() == 3 && r.finalBlow().finalBlow, "recap built");
             report.append("recap ok; ");
 
@@ -46,7 +68,7 @@ final class SelfTest {
 
             ItemStack book = RecapBook.build(r, plugin.view);
             BookMeta meta = (BookMeta) book.getItemMeta();
-            int extra = meta.getPageCount() - r.hits.size();
+            int extra = meta.getPageCount() - r.hits.size() - (plugin.view.showGear ? 1 : 0); // 1.3.0: one gear page
             check(extra == 1 || extra == 2, "book pages = " + meta.getPageCount());
             // Every page fits (14 lines): the 1.1.0 tip line used to fall off the bottom of page 1.
             for (String page : RecapBook.pages(r, plugin.view)) check(RecapBook.lines(page) <= RecapBook.PAGE_LINES,
@@ -110,6 +132,14 @@ final class SelfTest {
             t.printStackTrace();
             if (!(out instanceof org.bukkit.command.ConsoleCommandSender)) out.sendMessage("Death Breakdown selftest FAIL: " + t);
         }
+    }
+
+    @SuppressWarnings("deprecation")
+    private static org.bukkit.enchantments.Enchantment protection() {
+        for (org.bukkit.enchantments.Enchantment e : org.bukkit.enchantments.Enchantment.values()) {
+            if (PaperGear.enchant(e, 4).equals("Protection IV")) return e;
+        }
+        throw new IllegalStateException("no Protection enchantment");
     }
 
     private static void check(boolean ok, String what) {

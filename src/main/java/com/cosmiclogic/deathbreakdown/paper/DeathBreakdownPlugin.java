@@ -91,6 +91,7 @@ public final class DeathBreakdownPlugin extends JavaPlugin implements Listener {
         v.showEnchants = c.getBoolean("show.enchants", true);
         v.showOther = c.getBoolean("show.other", true);
         v.showHealthLeft = c.getBoolean("show.health-left", true);
+        v.showGear = c.getBoolean("show.gear", true);
         v.showTip = c.getBoolean("show-tip", true);
         v.historySize = range(c, "history-size", 5, 1, 20);
         v.saveHistory = c.getBoolean("save-history", true);
@@ -163,7 +164,7 @@ public final class DeathBreakdownPlugin extends JavaPlugin implements Listener {
         final Player p = e.getEntity();
         String msg = e.getDeathMessage();
         Hit fallback = PaperDamage.fallback(p);
-        final Recap r = hits.onDeath(p.getUniqueId(), p.getName(), msg == null ? "" : msg, System.currentTimeMillis(), fallback);
+        final Recap r = hits.onDeath(p.getUniqueId(), p.getName(), msg == null ? "" : msg, System.currentTimeMillis(), fallback, PaperGear.read(p));
         saveHistory(p.getUniqueId());
         marker.onDeath(p, r);
         if (!chatOnDeath) return;

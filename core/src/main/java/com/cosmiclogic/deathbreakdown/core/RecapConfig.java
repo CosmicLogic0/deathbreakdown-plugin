@@ -61,6 +61,8 @@ public final class RecapConfig {
     public boolean soundOnOpen = false;
     public String soundKind = "page";
     public int soundVolume = 100;
+    // Added in 1.3.0
+    public boolean showGear = true;       // the armor and items you had on
 
     /** What was wrong with the file when it was loaded (empty if nothing). Shown in the log and by /deathbreakdown reload. */
     public final List<String> problems = new ArrayList<String>();

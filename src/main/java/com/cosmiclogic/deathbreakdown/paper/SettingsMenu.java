@@ -1,5 +1,6 @@
 package com.cosmiclogic.deathbreakdown.paper;
 
+import com.cosmiclogic.deathbreakdown.core.Gear;
 import com.cosmiclogic.deathbreakdown.core.Hit;
 import com.cosmiclogic.deathbreakdown.core.Option;
 import com.cosmiclogic.deathbreakdown.core.Palette;
@@ -172,6 +173,8 @@ final class SettingsMenu {
         hits.add(new Hit(now - 4200, "Skeleton", "Bow", Hit.Kind.PROJECTILE, "arrow", 5, 1.8F, 0.6F, 0, 0, 0, 2.6F, 17.4F, false));
         hits.add(new Hit(now - 1500, "Lava", "", Hit.Kind.ENVIRONMENT, "lava", 4, 0, 0, 0, 0, 0, 4, 13.4F, false));
         hits.add(new Hit(now, "Zombie", "Iron Sword", Hit.Kind.MOB, "mob", 20, 6.5F, 1.5F, 0, 0, 0, 13.4F, 0, true));
-        return new Recap("You", "You were slain by Zombie (preview)", now, 10_000, hits);
+        return new Recap("You", "You were slain by Zombie (preview)", now, 10_000, hits, java.util.Arrays.asList(
+                new Gear(Gear.Slot.HEAD, "minecraft:iron_helmet", "Iron Helmet", 40, 165, java.util.Arrays.asList("Protection II")),
+                new Gear(Gear.Slot.MAINHAND, "minecraft:iron_sword", "Iron Sword", 90, 250, null)));
     }
 }

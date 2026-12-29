@@ -56,6 +56,11 @@ public final class HitLog {
      * If no hit was recorded (e.g. /kill with no damage event), {@code fallback} becomes the only row.
      */
     public synchronized Recap onDeath(UUID player, String victim, String deathMessage, long nowMs, Hit fallback) {
+        return onDeath(player, victim, deathMessage, nowMs, fallback, null);
+    }
+
+    /** Same, with what the player wore and held. */
+    public synchronized Recap onDeath(UUID player, String victim, String deathMessage, long nowMs, Hit fallback, List<Gear> gear) {
         Deque<Hit> q = recent.remove(player);
         List<Hit> hits = new ArrayList<Hit>();
         if (q != null) {
@@ -67,7 +72,7 @@ public final class HitLog {
             int i = hits.size() - 1;
             hits.set(i, hits.get(i).asFinalBlow());
         }
-        Recap r = new Recap(victim, deathMessage, nowMs, windowMs, Collections.unmodifiableList(hits));
+        Recap r = new Recap(victim, deathMessage, nowMs, windowMs, Collections.unmodifiableList(hits), gear);
         Deque<Recap> h = history.get(player);
         if (h == null) { h = new ArrayDeque<Recap>(); history.put(player, h); }
         h.addLast(r);
