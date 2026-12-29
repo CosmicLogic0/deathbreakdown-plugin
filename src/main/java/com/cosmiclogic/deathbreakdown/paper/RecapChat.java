@@ -38,6 +38,8 @@ final class RecapChat {
     static void sendFull(Player p, Recap r, RecapConfig v) {
         LogicText.send(p, prefix(v), k(v, Palette.Slot.INFO, "&7") + r.deathMessage);
         for (Hit h : r.hits) LogicText.send(p, " " + line(h, r, v));
+        String count = v.showDeathCount ? RecapText.countLine(r) : "";
+        if (!count.isEmpty()) LogicText.send(p, " " + k(v, Palette.Slot.INFO, "&7") + count);
         String gear = v.showGear ? RecapText.gearLine(r) : "";
         if (!gear.isEmpty()) LogicText.send(p, " " + k(v, Palette.Slot.INFO, "&7") + gear);
         LogicText.send(p, " " + k(v, Palette.Slot.SUMMARY, "&f") + RecapText.summary(r, v.hearts));
@@ -62,6 +64,8 @@ final class RecapChat {
         StringBuilder b = new StringBuilder(k(v, Palette.Slot.TITLE, "&6") + "&lDeath Breakdown\n" + k(v, Palette.Slot.INFO, "&7")).append(r.deathMessage);
         String tip = v.showTip ? RecapText.tip(r) : "";
         if (!tip.isEmpty()) b.append("\n").append(k(v, Palette.Slot.TIP, "&e")).append(tip);
+        String count = v.showDeathCount ? RecapText.countLine(r) : "";
+        if (!count.isEmpty()) b.append("\n").append(k(v, Palette.Slot.INFO, "&7")).append(count);
         String gear = v.showGear ? RecapText.gearLine(r) : "";
         if (!gear.isEmpty()) b.append("\n").append(k(v, Palette.Slot.INFO, "&7")).append(gear);
         boolean header = true;

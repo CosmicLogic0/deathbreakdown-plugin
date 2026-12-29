@@ -102,6 +102,23 @@ final class SelfTest {
             check(com.cosmiclogic.deathbreakdown.core.RecapStore.save(dir, tmp, h), "history saved");
             check(com.cosmiclogic.deathbreakdown.core.RecapStore.load(dir, tmp).size() == 3, "history loaded back");
             check(com.cosmiclogic.deathbreakdown.core.RecapStore.fileFor(dir, tmp).delete() && dir.delete(), "test files removed");
+            // 1.4.0: death stats, saved next to the history
+            com.cosmiclogic.deathbreakdown.core.DeathStats st = new com.cosmiclogic.deathbreakdown.core.DeathStats();
+            st.join(tmp, dir, h); // no stats file yet: starts from the saved recaps
+            st.onDeath(tmp, r);
+            check(com.cosmiclogic.deathbreakdown.core.DeathStats.save(dir, tmp, st.snapshot(tmp)), "stats saved");
+            st.join(tmp, dir, null);
+            check(st.of(tmp).total == 4 && st.of(tmp).session == 0 && st.of(tmp).by("Lava") == 3, "stats loaded back: " + st.of(tmp).lines());
+            check(com.cosmiclogic.deathbreakdown.core.DeathStats.fileFor(dir, tmp).delete() && dir.delete(), "stats files removed");
+            String line = "Death number 4, 1 since you joined.";
+            check(RecapChat.hoverText(r, plugin.view).contains(line) == plugin.view.showDeathCount, "death count in the hover");
+            boolean inBook = false;
+            for (String page : RecapBook.pages(r, plugin.view)) {
+                inBook |= page.contains(line);
+                check(RecapBook.lines(page) <= RecapBook.PAGE_LINES, "page with the death count fits: " + page.replace('\n', '/'));
+            }
+            check(inBook == plugin.view.showDeathCount, "death count in the book");
+            report.append("stats ok; ");
             report.append("history + save ok; ");
 
             org.bukkit.configuration.file.YamlConfiguration bad = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(

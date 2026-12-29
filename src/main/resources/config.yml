@@ -20,6 +20,8 @@ show:
   health-left: true
   # the armor you wore and what you held when you died (added in 1.3.0)
   gear: true
+  # which death this was and how often this killer got you, e.g. "Death number 12, 3 since you joined." (added in 1.4.0)
+  death-count: true
 
 # Show one short tip under the summary, e.g. "Lava did 89% of the damage." (added in 1.1.0)
 show-tip: true

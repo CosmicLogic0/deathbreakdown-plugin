@@ -58,8 +58,9 @@ public final class Option {
         o.add(bool("showDeathMessage", RECAP, "Death message", "Show the death message at the top.", true));
         o.add(bool("showSummary", RECAP, "Summary line", "Show the one-line summary above the table.", true));
         o.add(bool("showGear", RECAP, "Gear", "Show the armor you wore and what you held when you died.", false));
+        o.add(bool("showDeathCount", RECAP, "Death count", "Show which death this was and how often this killer got you.", false));
         o.add(bool("showLegend", RECAP, "Legend", "Explain the Armor, Enchants and Other columns under the table.", true));
-        o.add(bool("compact", RECAP, "Compact mode", "Tighter rows, no death message, tip, gear or legend: more hits fit.", true));
+        o.add(bool("compact", RECAP, "Compact mode", "Tighter rows, no death message, tip, count, gear or legend: more hits fit.", true));
         o.add(bool("stripes", RECAP, "Row stripes", "Shade every other row.", true));
         o.add(integer("panelOpacity", RECAP, "Panel darkness", "A dark panel behind the table, 0 (none) to 100 (solid).", 0, 100, 10, true));
         o.add(bool("showTime", RECAP, "Column: Time", "Seconds before death.", false));

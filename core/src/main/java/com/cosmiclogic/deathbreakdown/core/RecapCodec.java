@@ -12,6 +12,7 @@ import java.util.Locale;
  * Since 1.1.0 the recap line has a 5th field: "D" for a death that just happened, "R" for a replay (/deathbreakdown,
  * history). 1.0.0 readers ignore it, and a missing flag reads as "unknown".
  * Since 1.3.0 a 6th field holds the gear (see {@link Gear}); older readers ignore it.
+ * Since 1.4.0 a 7th field holds "death number,deaths since joining,deaths by this killer".
  */
 public final class RecapCodec {
     private RecapCodec() {}
@@ -53,7 +54,8 @@ public final class RecapCodec {
             b.append(HEADER).append('\n');
             b.append(esc(r.victim)).append('\t').append(esc(r.deathMessage)).append('\t').append(r.timeMs).append('\t').append(r.windowMs);
             if (flag != null) b.append('\t').append(flag);
-            if (flag != null && !r.gear.isEmpty()) b.append('\t').append(esc(Gear.encode(r.gear)));
+            if (flag != null && (!r.gear.isEmpty() || r.deathNumber > 0)) b.append('\t').append(esc(Gear.encode(r.gear)));
+            if (flag != null && r.deathNumber > 0) b.append('\t').append(r.deathNumber).append(',').append(r.sessionDeaths).append(',').append(r.killerDeaths);
             b.append('\n');
             for (Hit h : hits) {
                 b.append(h.timeMs).append('\t').append(esc(h.source)).append('\t').append(esc(h.weapon)).append('\t')
@@ -86,8 +88,10 @@ public final class RecapCodec {
                         Float.parseFloat(p[9]), Float.parseFloat(p[10]), Float.parseFloat(p[11]), Float.parseFloat(p[12]),
                         "1".equals(p[13])));
             }
-            return new Recap(un(top[0]), un(top[1]), Long.parseLong(top[2]), Long.parseLong(top[3]),
+            Recap r = new Recap(un(top[0]), un(top[1]), Long.parseLong(top[2]), Long.parseLong(top[3]),
                     Collections.unmodifiableList(hits), top.length > 5 ? Gear.decode(un(top[5])) : null);
+            if (top.length > 6) counts(r, top[6]);
+            return r;
         } catch (RuntimeException e) {
             return null;
         }
@@ -119,5 +123,20 @@ public final class RecapCodec {
             } else b.append(c);
         }
         return b.toString();
+    }
+
+    /** Numbers that can't be read leave the counts unknown; the recap itself still opens. */
+    private static void counts(Recap r, String s) {
+        String[] p = s.split(",", -1);
+        if (p.length < 3) return;
+        try {
+            int a = Integer.parseInt(p[0]), b = Integer.parseInt(p[1]), c = Integer.parseInt(p[2]);
+            if (a <= 0 || b < 0 || c < 0) return;
+            r.deathNumber = a;
+            r.sessionDeaths = b;
+            r.killerDeaths = c;
+        } catch (NumberFormatException ignored) {
+            // some other version's format
+        }
     }
 }

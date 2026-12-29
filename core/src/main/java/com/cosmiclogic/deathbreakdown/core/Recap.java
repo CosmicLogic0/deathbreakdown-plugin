@@ -11,6 +11,11 @@ public final class Recap {
     public final List<Hit> hits; // oldest first; the last one is the final blow
     /** What the player wore and held when they died (1.3.0); empty if nothing, or if an older version made this recap. */
     public final List<Gear> gear;
+    /**
+     * Which death this was (1.4.0): of all of them, since the player joined, and by this killer. 0 = not known (an older
+     * version made this recap). Set once by {@link DeathStats#onDeath} right after the recap is built.
+     */
+    public volatile int deathNumber, sessionDeaths, killerDeaths;
 
     public Recap(String victim, String deathMessage, long timeMs, long windowMs, List<Hit> hits) {
         this(victim, deathMessage, timeMs, windowMs, hits, null);

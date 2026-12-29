@@ -73,6 +73,15 @@ final class RecapBook {
 
         if (v.showGear) pages.addAll(gearPages(r, v));
 
+        // The death count goes under the newest page so far if there's room, otherwise on its own page.
+        String count = v.showDeathCount ? cut(RecapText.countLine(r), 160) : "";
+        if (!count.isEmpty()) {
+            count = B(v, Palette.Slot.INFO, "§8") + count;
+            int last = pages.size() - 1;
+            if (lines(pages.get(last) + "\n\n" + count) <= PAGE_LINES) pages.set(last, pages.get(last) + "\n\n" + count);
+            else pages.add(B(v, Palette.Slot.TITLE, "§6") + "§lYour deaths§r\n\n" + count);
+        }
+
         int n = 1;
         for (Hit h : r.hits) {
             if (pages.size() >= MAX_PAGES) break;

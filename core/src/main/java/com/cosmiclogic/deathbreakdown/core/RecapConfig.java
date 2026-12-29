@@ -63,6 +63,8 @@ public final class RecapConfig {
     public int soundVolume = 100;
     // Added in 1.3.0
     public boolean showGear = true;       // the armor and items you had on
+    // Added in 1.4.0
+    public boolean showDeathCount = true; // "Death number 12, 3 since you joined."
 
     /** What was wrong with the file when it was loaded (empty if nothing). Shown in the log and by /deathbreakdown reload. */
     public final List<String> problems = new ArrayList<String>();

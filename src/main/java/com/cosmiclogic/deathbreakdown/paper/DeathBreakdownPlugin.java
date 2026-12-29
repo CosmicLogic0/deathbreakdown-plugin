@@ -1,5 +1,6 @@
 package com.cosmiclogic.deathbreakdown.paper;
 
+import com.cosmiclogic.deathbreakdown.core.DeathStats;
 import com.cosmiclogic.deathbreakdown.core.Hit;
 import com.cosmiclogic.deathbreakdown.core.HitLog;
 import com.cosmiclogic.deathbreakdown.core.Recap;
@@ -36,6 +37,7 @@ public final class DeathBreakdownPlugin extends JavaPlugin implements Listener {
     static final String PREFIX = "&6[Death Breakdown]&r";
 
     final HitLog hits = new HitLog(10_000L);
+    final DeathStats stats = new DeathStats();
     /** The server's defaults (also what the console sees). Each player's own settings: {@link #settings}. */
     RecapConfig view = new RecapConfig();
     PlayerSettings settings;
@@ -92,6 +94,7 @@ public final class DeathBreakdownPlugin extends JavaPlugin implements Listener {
         v.showOther = c.getBoolean("show.other", true);
         v.showHealthLeft = c.getBoolean("show.health-left", true);
         v.showGear = c.getBoolean("show.gear", true);
+        v.showDeathCount = c.getBoolean("show.death-count", true);
         v.showTip = c.getBoolean("show-tip", true);
         v.historySize = range(c, "history-size", 5, 1, 20);
         v.saveHistory = c.getBoolean("save-history", true);
@@ -137,17 +140,21 @@ public final class DeathBreakdownPlugin extends JavaPlugin implements Listener {
     File historyDir() { return new File(getDataFolder(), "history"); }
 
     void loadHistory(UUID id) {
-        if (view.saveHistory) hits.restore(id, RecapStore.load(historyDir(), id));
+        List<Recap> saved = view.saveHistory ? RecapStore.load(historyDir(), id) : new ArrayList<Recap>();
+        hits.restore(id, saved);
+        stats.join(id, view.saveHistory ? historyDir() : null, saved);
     }
 
     /** Saves off the main thread: a few KB, but never on the tick. */
     void saveHistory(final UUID id) {
         if (!view.saveHistory) return;
         final List<Recap> snapshot = hits.history(id);
+        final String numbers = stats.snapshot(id);
         final File dir = historyDir();
         Bukkit.getScheduler().runTaskAsynchronously(this, new Runnable() {
             @Override public void run() {
-                if (!RecapStore.save(dir, id, snapshot)) getLogger().warning("Couldn't save death history to " + dir);
+                boolean ok = DeathStats.save(dir, id, numbers);
+                if (!RecapStore.save(dir, id, snapshot) || !ok) getLogger().warning("Couldn't save death history to " + dir);
             }
         });
     }
@@ -165,6 +172,7 @@ public final class DeathBreakdownPlugin extends JavaPlugin implements Listener {
         String msg = e.getDeathMessage();
         Hit fallback = PaperDamage.fallback(p);
         final Recap r = hits.onDeath(p.getUniqueId(), p.getName(), msg == null ? "" : msg, System.currentTimeMillis(), fallback, PaperGear.read(p));
+        stats.onDeath(p.getUniqueId(), r);
         saveHistory(p.getUniqueId());
         marker.onDeath(p, r);
         if (!chatOnDeath) return;
@@ -193,6 +201,7 @@ public final class DeathBreakdownPlugin extends JavaPlugin implements Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent e) {
         hits.forget(e.getPlayer().getUniqueId()); // live hits only; the history stays for /db after rejoining
+        stats.forget(e.getPlayer().getUniqueId()); // saved at every death; read again when they join
         settings.forget(e.getPlayer().getUniqueId()); // read again from their file next time
     }
 
@@ -308,6 +317,13 @@ public final class DeathBreakdownPlugin extends JavaPlugin implements Listener {
         if (!(sender instanceof Player)) { LogicText.send(sender, prefix(sender), "Only players have a death recap. Try /" + label + " player <name>."); return true; }
         Player p = (Player) sender;
         RecapConfig view = settings.of(p.getUniqueId());
+        if (sub.equals("stats")) {
+            LogicText.send(p, prefix(p), "&fYour deaths");
+            for (String line : stats.of(p.getUniqueId()).lines()) {
+                LogicText.send(p, " " + PaperColors.col(view, com.cosmiclogic.deathbreakdown.core.Palette.Slot.INFO, "&7") + line.trim());
+            }
+            return true;
+        }
         List<Recap> history = hits.history(p.getUniqueId());
         if (history.isEmpty()) { LogicText.send(p, prefix(p), "&7No death recap yet. It appears here after you die (/" + label + " help)."); return true; }
         Recap r = history.get(history.size() - 1);
@@ -336,6 +352,7 @@ public final class DeathBreakdownPlugin extends JavaPlugin implements Listener {
         LogicText.send(s, " &b" + c + " chat &7- the one-line summary again, with [details] on hover");
         LogicText.send(s, " &b" + c + " history &7- your last " + view.historySize + " deaths, click one to open it");
         LogicText.send(s, " &b" + c + " show <number> &7- open one from the history (1 = newest)");
+        LogicText.send(s, " &b" + c + " stats &7- how often you died, and what killed you the most");
         LogicText.send(s, " &b" + c + " copy &7- copy your last recap as text");
         if (s.hasPermission("deathbreakdown.settings")) LogicText.send(s, " &b" + c + " settings &7- your colors, death marker, action bar and sound");
         if (s.hasPermission("deathbreakdown.others")) LogicText.send(s, " &b" + c + " player <name> &7- another player's last recap");

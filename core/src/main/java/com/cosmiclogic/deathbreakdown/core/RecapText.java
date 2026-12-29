@@ -181,6 +181,15 @@ public final class RecapText {
         return out;
     }
 
+    /** "Death number 12, 3 since you joined. Zombie killed you 5 times.", or "" when it isn't known. */
+    public static String countLine(Recap r) {
+        if (r.deathNumber <= 0) return "";
+        String out = "Death number " + r.deathNumber + (r.sessionDeaths > 0 ? ", " + r.sessionDeaths + " since you joined." : ".");
+        Hit fb = r.finalBlow();
+        if (r.killerDeaths > 1 && fb != null) out += " " + fb.source + " killed you " + r.killerDeaths + " times.";
+        return out;
+    }
+
     /** The whole recap as plain text, for copying into Discord or a bug report. */
     public static String plainText(Recap r, boolean hearts) {
         StringBuilder b = new StringBuilder();
@@ -188,6 +197,8 @@ public final class RecapText {
         b.append(summary(r, hearts)).append('\n');
         String tip = tip(r);
         if (!tip.isEmpty()) b.append(tip).append('\n');
+        String count = countLine(r);
+        if (!count.isEmpty()) b.append(count).append('\n');
         String gear = gearLine(r);
         if (!gear.isEmpty()) b.append(gear).append('\n');
         for (Hit h : r.hits) {

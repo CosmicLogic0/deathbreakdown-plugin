@@ -633,4 +633,71 @@ public final class CoreTest {
         yes(RecapText.plainText(r, true).contains("Wearing Iron Helmet"), "copy text has the gear");
         yes(!RecapText.plainText(p, true).contains("Wearing"), "no gear, no line");
     }
+
+    // ---- 1.4.0: death stats ----
+
+    static Recap deathBy(String killer, long t) {
+        List<Hit> h = new ArrayList<Hit>();
+        h.add(new Hit(t, killer, "", Hit.Kind.MOB, "mob", 5, 0, 0, 0, 0, 0, 5, 0, true));
+        return new Recap("Steve", "x", t, 10_000, h);
+    }
+
+    public static void testDeathStats() throws Exception {
+        java.io.File dir = java.nio.file.Files.createTempDirectory("dbstats").toFile();
+        UUID id = UUID.randomUUID();
+        DeathStats s = new DeathStats();
+        List<Recap> old = new ArrayList<Recap>();
+        old.add(deathBy("Zombie", 1)); old.add(deathBy("Lava", 2));
+        s.join(id, dir, old); // before 1.4.0: starts from the saved recaps
+        eq(2, s.of(id).total);
+        eq(0, s.of(id).session);
+        Recap r = deathBy("Zombie", 3);
+        s.onDeath(id, r);
+        eq("Death number 3, 1 since you joined. Zombie killed you 2 times.", RecapText.countLine(r));
+        yes(DeathStats.save(dir, id, s.snapshot(id)), "saved");
+        for (String enc : new String[]{RecapCodec.encodeDeath(r), RecapCodec.encodeReplay(r)}) {
+            eq(RecapText.countLine(r), RecapText.countLine(RecapCodec.decode(enc)));
+            eq(0, RecapCodec.decode(enc).gear.size());
+        }
+        yes(RecapText.plainText(r, true).contains("Death number 3"), "copy text has the count");
+        eq("", RecapText.countLine(deathBy("Zombie", 1)));
+
+        // a new session, from the file, without counting the history again
+        DeathStats again = new DeathStats();
+        again.join(id, dir, old);
+        eq(3, again.of(id).total);
+        eq(0, again.of(id).session);
+        eq(2, again.of(id).by("Zombie"));
+        eq("[Total deaths: 3, Since you joined: 0, Top killers:,  1. Zombie: 2 deaths,  2. Lava: 1 death]", again.of(id).lines().toString());
+        s.forget(id);
+        eq(0, s.of(id).total);
+
+        // a broken file starts over from the history; bad lines are skipped
+        java.nio.file.Files.write(DeathStats.fileFor(dir, id).toPath(), "junk".getBytes("UTF-8"));
+        again.join(id, dir, old);
+        eq(2, again.of(id).total);
+        java.nio.file.Files.write(DeathStats.fileFor(dir, id).toPath(), "DS1\t7\nbanana\tZombie\n-4\tLava\n3\tCreeper\n".getBytes("UTF-8"));
+        again.join(id, dir, old);
+        eq(7, again.of(id).total);
+        eq(1, again.of(id).top(5).size());
+        yes(DeathStats.fileFor(dir, id).delete() && dir.delete(), "cleaned up");
+    }
+
+    public static void testDeathStatsLimits() {
+        DeathStats s = new DeathStats();
+        UUID id = UUID.randomUUID();
+        s.join(id, null, null);
+        for (int i = 0; i < 5; i++) s.onDeath(id, deathBy("Creeper", i));
+        for (int i = 0; i < 300; i++) s.onDeath(id, deathBy("Mob " + i, i));
+        eq(305, s.of(id).total);
+        eq(305, s.of(id).session);
+        eq(DeathStats.MAX_KILLERS, s.of(id).top(1000).size());
+        eq("Creeper", s.of(id).top(1).get(0).getKey());
+        eq(1, s.of(id).by("Mob 299"));
+        for (String bad : new String[]{"", "a,b,c", "1,2", "-1,0,0"}) {
+            String enc = RecapCodec.encodeDeath(deathBy("Zombie", 1)).replaceFirst("\n", "\n").replaceFirst("\tD\n", "\tD\t\t" + bad + "\n");
+            Recap r = RecapCodec.decode(enc);
+            yes(r != null && r.deathNumber == 0, "bad counts ignored: " + bad);
+        }
+    }
 }
