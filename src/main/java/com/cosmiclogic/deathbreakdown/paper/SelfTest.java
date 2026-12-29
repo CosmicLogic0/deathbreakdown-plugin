@@ -120,6 +120,16 @@ final class SelfTest {
             check(inBook == plugin.view.showDeathCount, "death count in the book");
             report.append("stats ok; ");
             report.append("history + save ok; ");
+            // 1.5.0: /db history <cause> and tab complete
+            check(com.cosmiclogic.deathbreakdown.core.DeathFilter.newestFirst(h, "lava").size() == 3
+                    && com.cosmiclogic.deathbreakdown.core.DeathFilter.newestFirst(h, "creepers").isEmpty()
+                    && com.cosmiclogic.deathbreakdown.core.DeathFilter.matches(r, r.finalBlow().source), "death filter");
+            check("[Golem]".equals(DeathBreakdownPlugin.rest(java.util.Arrays.asList("Iron Golem", "Lava"), "iron").toString())
+                    && DeathBreakdownPlugin.rest(java.util.Arrays.asList("Iron Golem", "Lava"), "").size() == 2, "cause suggestions");
+            org.bukkit.command.PluginCommand cmd = plugin.getCommand("deathbreakdown");
+            java.util.List<String> tab = cmd.tabComplete(Bukkit.getConsoleSender(), "db", new String[]{"h"});
+            check(tab.contains("help") && tab.contains("history") && !tab.contains("stats"), "tab complete: " + tab);
+            report.append("filter ok; ");
 
             org.bukkit.configuration.file.YamlConfiguration bad = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(
                     new java.io.StringReader("window-seconds: banana\nhearts: maybe\nhistory-size: 999\n"));

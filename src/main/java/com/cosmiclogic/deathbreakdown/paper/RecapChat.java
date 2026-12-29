@@ -1,6 +1,7 @@
 package com.cosmiclogic.deathbreakdown.paper;
 
 import com.cosmiclogic.deathbreakdown.core.Hit;
+import com.cosmiclogic.deathbreakdown.core.DeathFilter;
 import com.cosmiclogic.deathbreakdown.core.Palette;
 import com.cosmiclogic.deathbreakdown.core.Recap;
 import com.cosmiclogic.deathbreakdown.core.RecapConfig;
@@ -105,11 +106,14 @@ final class RecapChat {
         p.spigot().sendMessage(c);
     }
 
-    /** "/db history": one clickable line per saved death, newest first. */
-    static void sendHistory(Player p, List<Recap> history, RecapConfig v) {
+    /** "/db history": one clickable line per saved death, newest first; only the ones by {@code cause} unless it's "". */
+    static void sendHistory(Player p, List<Recap> history, RecapConfig v, String cause) {
         long now = System.currentTimeMillis();
-        LogicText.send(p, prefix(v), k(v, Palette.Slot.SUMMARY, "&f") + "Your last " + history.size() + (history.size() == 1 ? " death" : " deaths") + " " + k(v, Palette.Slot.INFO, "&7") + "(click to open):");
-        for (int i = 0; i < history.size(); i++) {
+        List<Integer> shown = DeathFilter.newestFirst(history, cause);
+        // "&" in the typed cause would turn into a color code
+        String title = DeathFilter.title(shown.size(), history.size(), cause.replace("&", "").replace("\u00a7", ""));
+        LogicText.send(p, prefix(v), k(v, Palette.Slot.SUMMARY, "&f") + title + (shown.isEmpty() ? "." : " " + k(v, Palette.Slot.INFO, "&7") + "(click to open):"));
+        for (int i : shown) {
             Recap r = history.get(history.size() - 1 - i);
             String line = k(v, Palette.Slot.INFO, "&7") + (i + 1) + ". " + RecapText.ago(r.timeMs, now) + ": " + k(v, Palette.Slot.SUMMARY, "&f") + RecapText.summary(r, v.hearts);
             try {

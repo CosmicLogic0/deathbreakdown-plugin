@@ -700,4 +700,44 @@ public final class CoreTest {
             yes(r != null && r.deathNumber == 0, "bad counts ignored: " + bad);
         }
     }
+
+    // ---- 1.5.0: filter the history by cause ----
+
+    static Recap died(String source, String weapon, Hit.Kind kind, String type, long t) {
+        List<Hit> h = new ArrayList<Hit>();
+        h.add(new Hit(t - 1, "Skeleton", "Bow", Hit.Kind.PROJECTILE, "arrow", 5, 0, 0, 0, 0, 0, 5, 5, false));
+        h.add(new Hit(t, source, weapon, kind, type, 5, 0, 0, 0, 0, 0, 5, 0, true));
+        return new Recap("Steve", "x", t, 10_000, h);
+    }
+
+    public static void testDeathFilter() {
+        List<Recap> h = new ArrayList<Recap>();
+        h.add(died("Creeper", "", Hit.Kind.EXPLOSION, "explosion", 1));
+        h.add(died("Lava", "", Hit.Kind.ENVIRONMENT, "lava", 2));
+        h.add(died("Alex", "Iron Sword", Hit.Kind.PLAYER, "player_attack", 3));
+        h.add(died("Creeper", "", Hit.Kind.EXPLOSION, "explosion", 4));
+        h.add(died("Witch", "", Hit.Kind.MAGIC, "indirect_magic", 5));
+        eq("[1, 4]", DeathFilter.newestFirst(h, "creeper").toString());
+        eq("[1, 4]", DeathFilter.newestFirst(h, " Creepers ").toString());
+        eq("[1, 4]", DeathFilter.newestFirst(h, "explosions").toString());
+        eq("[0]", DeathFilter.newestFirst(h, "witches").toString());
+        eq("[2]", DeathFilter.newestFirst(h, "sword").toString());
+        eq("[2]", DeathFilter.newestFirst(h, "players").toString());
+        eq("[]", DeathFilter.newestFirst(h, "skeleton").toString()); // it hit you, but it isn't what killed you
+        eq("[0, 1, 2, 3, 4]", DeathFilter.newestFirst(h, "").toString());
+        yes(DeathFilter.matches(died("Enderman", "", Hit.Kind.MOB, "mob_attack", 1), "endermen"), "endermen");
+        eq("[Witch, Creeper, Alex, Lava]", DeathFilter.causes(h).toString());
+        eq(2, DeathFilter.by(h, "Creeper").size());
+        eq(5, DeathFilter.by(h, null).size());
+        eq("Witch", DeathFilter.next(h, null));
+        eq("Creeper", DeathFilter.next(h, "Witch"));
+        eq(null, DeathFilter.next(h, "Lava"));
+        eq("Witch", DeathFilter.next(h, "not in the list"));
+        eq("Your last 5 deaths", DeathFilter.title(5, 5, ""));
+        eq("Your last 1 death", DeathFilter.title(1, 1, " "));
+        eq("2 of your last 5 deaths match \"creeper\"", DeathFilter.title(2, 5, "creeper"));
+        eq("1 of your last 5 deaths matches \"lava\"", DeathFilter.title(1, 5, "lava"));
+        eq("None of your last 5 deaths match \"bee\"", DeathFilter.title(0, 5, "bee"));
+        yes(!DeathFilter.matches(new Recap("a", "b", 1, 1, new ArrayList<Hit>()), "x"), "no hits");
+    }
 }

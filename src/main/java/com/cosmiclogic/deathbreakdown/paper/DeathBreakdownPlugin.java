@@ -1,5 +1,6 @@
 package com.cosmiclogic.deathbreakdown.paper;
 
+import com.cosmiclogic.deathbreakdown.core.DeathFilter;
 import com.cosmiclogic.deathbreakdown.core.DeathStats;
 import com.cosmiclogic.deathbreakdown.core.Hit;
 import com.cosmiclogic.deathbreakdown.core.HitLog;
@@ -327,7 +328,7 @@ public final class DeathBreakdownPlugin extends JavaPlugin implements Listener {
         List<Recap> history = hits.history(p.getUniqueId());
         if (history.isEmpty()) { LogicText.send(p, prefix(p), "&7No death recap yet. It appears here after you die (/" + label + " help)."); return true; }
         Recap r = history.get(history.size() - 1);
-        if (sub.equals("history")) { RecapChat.sendHistory(p, history, view); return true; }
+        if (sub.equals("history")) { RecapChat.sendHistory(p, history, view, join(args, args.length)); return true; }
         if (sub.equals("show")) {
             int n = 1;
             try { n = Integer.parseInt(args.length > 1 ? args[1] : "1"); } catch (NumberFormatException ignored) {}
@@ -345,12 +346,52 @@ public final class DeathBreakdownPlugin extends JavaPlugin implements Listener {
         return true;
     }
 
+    /** The words after the first one, up to (not including) {@code end}. */
+    static String join(String[] args, int end) {
+        StringBuilder b = new StringBuilder();
+        for (int i = 1; i < end; i++) b.append(i > 1 ? " " : "").append(args[i]);
+        return b.toString();
+    }
+
+    /** 1.5.0: suggests the commands this player may use, what killed them for "history", and players for "player". */
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        List<String> all = new ArrayList<String>();
+        if (args.length == 1) {
+            java.util.Collections.addAll(all, "help", "history", "show", "stats", "chat", "book", "copy");
+            if (sender.hasPermission("deathbreakdown.settings")) all.add("settings");
+            if (sender.hasPermission("deathbreakdown.others")) all.add("player");
+            if (sender.hasPermission("deathbreakdown.reload")) all.add("reload");
+        } else if (args[0].equalsIgnoreCase("history") && sender instanceof Player) {
+            all.addAll(rest(DeathFilter.causes(hits.history(((Player) sender).getUniqueId())), join(args, args.length - 1)));
+        } else if (args.length == 2 && args[0].equalsIgnoreCase("player") && sender.hasPermission("deathbreakdown.others")) {
+            for (Player p : Bukkit.getOnlinePlayers()) all.add(p.getName());
+        } else if (args.length == 2 && args[0].equalsIgnoreCase("settings")) {
+            java.util.Collections.addAll(all, "general", "colors", "marker", "action-bar", "sound", "set", "reset", "preview");
+        }
+        List<String> out = new ArrayList<String>();
+        String last = args[args.length - 1].toLowerCase(Locale.ROOT);
+        for (String s : all) if (s.toLowerCase(Locale.ROOT).startsWith(last)) out.add(s);
+        return out;
+    }
+
+    /** Names can have spaces ("Iron Golem"), and the game completes one word: what comes after the words typed so far. */
+    static List<String> rest(List<String> names, String typed) {
+        List<String> out = new ArrayList<String>();
+        for (String n : names) {
+            if (typed.isEmpty()) out.add(n);
+            else if (n.toLowerCase(Locale.ROOT).startsWith(typed.toLowerCase(Locale.ROOT) + " ")) out.add(n.substring(typed.length() + 1));
+        }
+        return out;
+    }
+
     private void help(CommandSender s, String label) {
         String c = "/" + label;
         LogicText.send(s, prefix(s), "&fSee exactly what killed you.");
         LogicText.send(s, " &b" + c + " &7- your last death recap (a book; in chat on 1.12-1.13)");
         LogicText.send(s, " &b" + c + " chat &7- the one-line summary again, with [details] on hover");
         LogicText.send(s, " &b" + c + " history &7- your last " + view.historySize + " deaths, click one to open it");
+        LogicText.send(s, " &b" + c + " history <cause> &7- only those deaths, like " + c + " history creeper");
         LogicText.send(s, " &b" + c + " show <number> &7- open one from the history (1 = newest)");
         LogicText.send(s, " &b" + c + " stats &7- how often you died, and what killed you the most");
         LogicText.send(s, " &b" + c + " copy &7- copy your last recap as text");
