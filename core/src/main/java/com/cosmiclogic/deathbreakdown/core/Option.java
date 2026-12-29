@@ -47,7 +47,7 @@ public final class Option {
         o.add(integer("historySize", GENERAL, "Deaths kept", "How many of your last deaths to keep (1-20).", 1, 20, 1, false));
         o.add(bool("saveHistory", GENERAL, "Keep after restart", "Keep your last deaths in the world folder so they survive leaving and restarting.", false));
         o.add(bool("chatSummary", GENERAL, "Chat summary", "Post a one-line summary in chat when you die.", false));
-        o.add(bool("showTip", GENERAL, "Tip line", "Show one short tip, e.g. \"Lava did 89% of the damage.\"", false));
+        o.add(bool("showTip", GENERAL, "Tip line", "Show one short tip, e.g. \"Fire Protection IV would have stopped 5.2❤ more.\"", false));
         o.add(integer("updateTicks", GENERAL, "Update speed", "How often the HUD and death marker update, in ticks (1-40; 20 ticks = 1 second).", 1, 40, 1, true));
         // Recap screen
         o.add(bool("openOnDeath", RECAP, "Open on death", "Open the recap by itself when you die.", true));

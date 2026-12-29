@@ -86,7 +86,13 @@ final class SelfTest {
             Recap swarm = new Recap("Tester", "Tester was stung to death", now, 10_000, many);
             int lines = RecapChat.hoverText(swarm, plugin.view).split("\n").length;
             check(lines < 60, "hover fits on screen (" + lines + " lines)");
-            check(!RecapText.tip(r).isEmpty(), "tip for the test death");
+            check(!RecapText.tip(r, true).isEmpty(), "tip for the test death");
+            // 1.6.0: what would have helped, with this version's own damage names
+            java.util.List<Hit> burnt = new java.util.ArrayList<>();
+            burnt.add(new Hit(1, "Lava", "", Hit.Kind.ENVIRONMENT, "LAVA", 20, 8, 0, 0, 0, 0, 12, 0, true));
+            String help = RecapText.tip(new Recap("x", "", 1, 10_000, burnt), true);
+            check("Fire Protection IV would have stopped 4.8\u2764 more.".equals(help), "tip for lava: " + help);
+            report.append("tip ok; ");
             report.append("hover capped (").append(lines).append(" lines); ");
 
             HitLog hist = new HitLog(10_000L);

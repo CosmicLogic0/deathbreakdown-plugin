@@ -126,10 +126,15 @@ public final class RecapText {
     }
 
     /**
-     * One short tip about the death, or "" if nothing stands out, e.g. "Lava did 89% of the damage." or
-     * "Your gear stopped 45% of the damage."
+     * One short tip about the death, or "" if nothing stands out: what would have helped (1.6.0), else {@link #fact}.
      */
-    public static String tip(Recap r) {
+    public static String tip(Recap r, boolean hearts) {
+        String help = WhatHelps.tip(r, hearts);
+        return help.isEmpty() ? fact(r) : help;
+    }
+
+    /** "Lava did 89% of the damage." or "Your gear stopped 45% of the damage.", or "". */
+    public static String fact(Recap r) {
         float dealt = r.totalDealt(), raw = r.totalRaw();
         if (r.hits.size() >= 2 && dealt > 0.01F) {
             java.util.Map<String, Float> sum = new java.util.LinkedHashMap<String, Float>();
@@ -195,8 +200,9 @@ public final class RecapText {
         StringBuilder b = new StringBuilder();
         b.append("Death Breakdown: ").append(r.deathMessage.isEmpty() ? r.victim + " died" : r.deathMessage).append('\n');
         b.append(summary(r, hearts)).append('\n');
-        String tip = tip(r);
+        String tip = tip(r, hearts), fact = fact(r);
         if (!tip.isEmpty()) b.append(tip).append('\n');
+        if (!fact.isEmpty() && !fact.equals(tip)) b.append(fact).append('\n');
         String count = countLine(r);
         if (!count.isEmpty()) b.append(count).append('\n');
         String gear = gearLine(r);

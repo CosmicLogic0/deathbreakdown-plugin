@@ -63,7 +63,7 @@ final class RecapChat {
 
     static String hoverText(Recap r, RecapConfig v) {
         StringBuilder b = new StringBuilder(k(v, Palette.Slot.TITLE, "&6") + "&lDeath Breakdown\n" + k(v, Palette.Slot.INFO, "&7")).append(r.deathMessage);
-        String tip = v.showTip ? RecapText.tip(r) : "";
+        String tip = v.showTip ? RecapText.tip(r, v.hearts) : "";
         if (!tip.isEmpty()) b.append("\n").append(k(v, Palette.Slot.TIP, "&e")).append(tip);
         String count = v.showDeathCount ? RecapText.countLine(r) : "";
         if (!count.isEmpty()) b.append("\n").append(k(v, Palette.Slot.INFO, "&7")).append(count);

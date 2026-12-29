@@ -350,14 +350,14 @@ public final class CoreTest {
         hits.add(new Hit(1000, "Lava", "", Hit.Kind.ENVIRONMENT, "lava", 8, 0, 0, 0, 0, 0, 8, 12, false));
         hits.add(new Hit(2000, "Lava", "", Hit.Kind.ENVIRONMENT, "lava", 8, 0, 0, 0, 0, 0, 8, 4, false));
         hits.add(new Hit(3000, "Zombie", "", Hit.Kind.MOB, "mob", 4, 0, 0, 0, 0, 0, 4, 0, true));
-        eq("Lava did 80% of the damage.", RecapText.tip(new Recap("Steve", "", 3000, 10_000, hits)));
+        eq("Lava did 80% of the damage.", RecapText.fact(new Recap("Steve", "", 3000, 10_000, hits)));
         List<Hit> geared = new ArrayList<Hit>();
         geared.add(new Hit(1000, "Skeleton", "Bow", Hit.Kind.PROJECTILE, "arrow", 10, 4, 2, 0, 0, 0, 4, 0, true));
-        eq("Your gear stopped 60% of the damage.", RecapText.tip(new Recap("Steve", "", 1000, 10_000, geared)));
+        eq("Your gear stopped 60% of the damage.", RecapText.fact(new Recap("Steve", "", 1000, 10_000, geared)));
         List<Hit> plain = new ArrayList<Hit>();
         plain.add(new Hit(1000, "Spider", "", Hit.Kind.MOB, "mob", 2, 0, 0, 0, 0, 0, 2, 0, true));
-        eq("", RecapText.tip(new Recap("Steve", "", 1000, 10_000, plain)));
-        eq("", RecapText.tip(new Recap("Steve", "", 1000, 10_000, new ArrayList<Hit>())));
+        eq("", RecapText.fact(new Recap("Steve", "", 1000, 10_000, plain)));
+        eq("", RecapText.fact(new Recap("Steve", "", 1000, 10_000, new ArrayList<Hit>())));
     }
 
     public static void testHoverLinesCapped() {
@@ -739,5 +739,42 @@ public final class CoreTest {
         eq("1 of your last 5 deaths matches \"lava\"", DeathFilter.title(1, 5, "lava"));
         eq("None of your last 5 deaths match \"bee\"", DeathFilter.title(0, 5, "bee"));
         yes(!DeathFilter.matches(new Recap("a", "b", 1, 1, new ArrayList<Hit>()), "x"), "no hits");
+    }
+
+    // ---- 1.6.0: what would have helped ----
+
+    static String help(Hit... hits) {
+        return WhatHelps.tip(new Recap("Steve", "", 9000, 10_000, java.util.Arrays.asList(hits)), true);
+    }
+
+    static Hit took(String type, float raw, float armor, float ench, float dealt) {
+        return new Hit(1000, "x", "", DamageLabels.kind(type), type, raw, armor, ench, 0, 0, 0, dealt, 1, false);
+    }
+
+    public static void testWhatHelps() {
+        // lava: 20 points come in, armor leaves 12, Fire Protection IV (capped at 80%) would stop 9.6 of those
+        eq("Fire Protection IV would have stopped 4.8\u2764 more.", help(took("minecraft:lava", 20, 8, 0, 12)));
+        // the same with Bukkit's and the old names
+        eq(help(took("lava", 20, 8, 0, 12)), help(took("LAVA", 20, 8, 0, 12)));
+        // what the gear already stopped doesn't count twice
+        eq("Fire Protection IV would have stopped 1.8\u2764 more.", help(took("on_fire", 12, 0, 6, 6)));
+        eq("", help(took("on_fire", 12, 0, 9.6F, 2.4F)));
+        eq("Blast Protection IV would have stopped 4\u2764 more.", help(took("explosion", 15, 5, 0, 10)));
+        eq("Projectile Protection IV would have stopped 4\u2764 more.", help(took("arrow", 15, 5, 0, 10)));
+        eq("Feather Falling IV would have stopped 4.8\u2764 more.", help(took("fall", 20, 0, 0, 20)));
+        // different kinds of damage together: plain Protection
+        eq("Protection IV would have stopped 3.2\u2764 more.", help(took("mob_attack", 7, 2, 0, 5), took("arrow", 7, 2, 0, 5)));
+        // no armor on: armor first (15 points against 10 damage: 15 - 5 = 10 of 25, so 40%)
+        eq("Iron armor would have stopped 2\u2764.", help(took("mob_attack", 10, 0, 0, 10)));
+        // nothing helps against these, or it's too little to matter
+        for (String t : new String[]{"out_of_world", "starve", "generic_kill", "sonic_boom", "drown", "mymod:acid"}) eq("", help(took(t, 20, 0, 0, 20)));
+        eq("", help(took("mob_attack", 2, 0.5F, 0, 1.5F)));
+        eq("", help());
+        // the tip line: help first, then the fact; the copied text has both
+        Recap r = new Recap("Steve", "", 9000, 10_000, java.util.Arrays.asList(took("lava", 16, 6, 0, 10), took("mob_attack", 5, 2, 0, 3)));
+        yes(RecapText.tip(r, true).startsWith("Fire Protection IV"), RecapText.tip(r, true));
+        yes(RecapText.tip(r, false).contains("8 more") && !RecapText.tip(r, false).contains("\u2764"), RecapText.tip(r, false));
+        yes(RecapText.plainText(r, true).contains(RecapText.tip(r, true) + "\n" + RecapText.fact(r)) || RecapText.fact(r).isEmpty(), RecapText.plainText(r, true));
+        yes(RecapText.tip(r, true).length() <= 60, "fits a book line");
     }
 }

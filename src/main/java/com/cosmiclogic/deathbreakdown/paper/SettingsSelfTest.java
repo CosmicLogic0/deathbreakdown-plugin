@@ -6,19 +6,16 @@ import com.cosmiclogic.deathbreakdown.core.Palette;
 import com.cosmiclogic.deathbreakdown.core.Recap;
 import com.cosmiclogic.deathbreakdown.core.RecapConfig;
 import com.cosmiclogic.deathbreakdown.core.SettingsCheck;
-import com.cosmiclogic.logiclib.paper.LogicVersion;
+import com.cosmiclogic.logiclib.paper.LogicParticles;
 import net.md_5.bungee.api.chat.BaseComponent;
 import net.md_5.bungee.api.chat.TextComponent;
 import org.bukkit.Bukkit;
-import org.bukkit.Particle;
-import org.bukkit.World;
 import org.bukkit.configuration.file.YamlConfiguration;
 
 import java.io.File;
 import java.io.StringReader;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 
@@ -154,22 +151,9 @@ final class SettingsSelfTest {
             check(bar.contains("Zombie (Iron Sword)") && bar.contains("12 blocks") && bar.contains("ago"), "action bar: " + bar);
             report.append("action bar ok; ");
 
-            // 8. Every particle type exists here and can be sent (to nobody), dust with a size on 1.13+; every sound exists.
-            World w = Bukkit.getWorlds().get(0);
-            Method far = PaperMarker.farMethod();
-            for (String name : Option.PARTICLES) {
-                Particle t = PaperMarker.type(name);
-                check(t != null, "particle " + name + " exists on this version");
-                Object data = null;
-                if (name.equals("dust")) {
-                    if (!LogicVersion.current().isAtLeast(1, 13, 0)) continue; // 1.12 dust goes through LogicLib (its own selftest)
-                    data = new Particle.DustOptions(org.bukkit.Color.fromRGB(0x12AB34), 2.5F);
-                }
-                if (far != null) far.invoke(w, t, Collections.emptyList(), null, 0.0, 64.0, 0.0, 1, 0.0, 0.0, 0.0, 0.0, data, true);
-                else if (data == null) w.spawnParticle(t, 0, 64, 0, 0);
-                else w.spawnParticle(t, 0, 64, 0, 0, data);
-            }
-            report.append(Option.PARTICLES.length).append(" particles ok (").append(far != null ? "far" : "near only").append("); ");
+            // 8. Every particle type exists here (LogicLib's own selftest sends them); every sound exists.
+            for (String name : Option.PARTICLES) check(LogicParticles.hasType(name), "particle " + name + " exists on this version");
+            report.append(Option.PARTICLES.length).append(" particles ok (").append(LogicParticles.farSupported() ? "far" : "near only").append("); ");
             for (String kind : Option.SOUNDS) check(soundExists(PaperMarker.soundKey(kind)), "sound " + kind + " = " + PaperMarker.soundKey(kind));
             report.append(Option.SOUNDS.length).append(" sounds ok; ");
             return report.toString();

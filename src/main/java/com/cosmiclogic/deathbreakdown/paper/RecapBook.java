@@ -59,7 +59,7 @@ final class RecapBook {
 
     static List<String> pages(Recap r, RecapConfig v) {
         List<String> pages = new ArrayList<String>();
-        String tip = v.showTip ? cut(RecapText.tip(r), 60) : "";
+        String tip = v.showTip ? cut(RecapText.tip(r, v.hearts), 60) : "";
         // Roomy layout first; if the tip would fall off the page, drop the spacer lines; if it still doesn't fit,
         // the tip gets its own page right after the summary (it used to be cut off at the bottom).
         String first = summary(r, v, tip, true);

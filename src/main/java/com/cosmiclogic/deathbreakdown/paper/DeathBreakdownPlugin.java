@@ -47,8 +47,8 @@ public final class DeathBreakdownPlugin extends JavaPlugin implements Listener {
     /** What was wrong in config.yml on the last load (shown in the console and by /db reload). */
     final List<String> problems = new ArrayList<String>();
 
-    /** LogicLib Plugin 0.2.0 keeps a broken config.yml and warns about wrong types (LR-015). */
-    static final String NEEDS_LOGICLIB = "0.2.0";
+    /** 0.2.0 keeps a broken config.yml and warns about wrong types (LR-015); 0.3.0 has the marker's particles (LR-018). */
+    static final String NEEDS_LOGICLIB = "0.3.0";
 
     @Override
     public void onEnable() {
