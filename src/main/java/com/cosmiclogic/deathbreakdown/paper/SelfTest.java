@@ -127,7 +127,7 @@ final class SelfTest {
             check("[Golem]".equals(DeathBreakdownPlugin.rest(java.util.Arrays.asList("Iron Golem", "Lava"), "iron").toString())
                     && DeathBreakdownPlugin.rest(java.util.Arrays.asList("Iron Golem", "Lava"), "").size() == 2, "cause suggestions");
             org.bukkit.command.PluginCommand cmd = plugin.getCommand("deathbreakdown");
-            java.util.List<String> tab = cmd.tabComplete(Bukkit.getConsoleSender(), "db", new String[]{"h"});
+            java.util.List<String> tab = cmd.tabComplete(org.bukkit.Bukkit.getConsoleSender(), "db", new String[]{"h"});
             check(tab.contains("help") && tab.contains("history") && !tab.contains("stats"), "tab complete: " + tab);
             report.append("filter ok; ");
 
