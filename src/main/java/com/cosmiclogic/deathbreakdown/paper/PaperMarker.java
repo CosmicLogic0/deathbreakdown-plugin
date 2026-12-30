@@ -2,6 +2,7 @@ package com.cosmiclogic.deathbreakdown.paper;
 
 import com.cosmiclogic.deathbreakdown.core.DeathSpot;
 import com.cosmiclogic.deathbreakdown.core.Hit;
+import com.cosmiclogic.deathbreakdown.core.ItemTimer;
 import com.cosmiclogic.deathbreakdown.core.Palette;
 import com.cosmiclogic.deathbreakdown.core.Recap;
 import com.cosmiclogic.deathbreakdown.core.RecapConfig;
@@ -37,8 +38,35 @@ final class PaperMarker implements Runnable {
     void onDeath(Player p, Recap r) {
         Location l = p.getLocation();
         Hit fb = r.finalBlow();
-        spots.put(p.getUniqueId(), new DeathSpot(l.getX(), l.getY(), l.getZ(), l.getWorld() == null ? "" : l.getWorld().getName(),
-                System.currentTimeMillis(), fb == null ? "" : RecapText.source(fb)));
+        DeathSpot spot = new DeathSpot(l.getX(), l.getY(), l.getZ(), l.getWorld() == null ? "" : l.getWorld().getName(),
+                System.currentTimeMillis(), fb == null ? "" : RecapText.source(fb));
+        if (r.dropCount() > 0) spot.items = new ItemTimer(r.timeMs, despawnTicks(spot.dim) * 50L);
+        spots.put(p.getUniqueId(), spot);
+    }
+
+    /** How long items stay in this world: item-despawn-rate in spigot.yml (6000 ticks unless the owner changed it). */
+    static int despawnTicks(String world) {
+        try {
+            org.bukkit.configuration.file.YamlConfiguration y = Bukkit.spigot().getConfig();
+            return y.getInt("world-settings." + world + ".item-despawn-rate", y.getInt("world-settings.default.item-despawn-rate", 6000));
+        } catch (Throwable t) {
+            return 6000;
+        }
+    }
+
+    /** "about 4:32 left" for the newest death, "" for older ones or when it isn't known. */
+    String itemsLeft(UUID id, Recap r) {
+        DeathSpot s = spots.get(id);
+        return s == null || s.items == null || s.items.deathMs != r.timeMs ? "" : s.items.text();
+    }
+
+    private static void countItems(Player p, DeathSpot s, RecapConfig c, long now) {
+        org.bukkit.World w = Bukkit.getWorld(s.dim);
+        boolean loaded = w != null && w.isChunkLoaded((int) Math.floor(s.x) >> 4, (int) Math.floor(s.z) >> 4);
+        double dist = -1;
+        if (!p.isDead() && p.getWorld().equals(w)) dist = p.getLocation().distance(new Location(w, s.x, s.y, s.z));
+        s.items.tick(now, loaded, dist);
+        if (c.itemsWarning && s.items.warnNow()) actionBar(p, LogicText.color("&6" + ItemTimer.WARNING));
     }
 
     void forget(UUID id) { spots.remove(id); }
@@ -53,6 +81,9 @@ final class PaperMarker implements Runnable {
             DeathSpot s = spots.get(p.getUniqueId());
             if (s == null) continue;
             RecapConfig c = plugin.settings.of(p.getUniqueId());
+            if (s.items != null && ticks % 20 == 0) {
+                try { countItems(p, s, c, now); } catch (Throwable ignored) { /* never break the server tick */ }
+            }
             if (ticks % Math.max(1, c.updateTicks) != 0) continue;
             if (c.markerStyle.equals("off") && !c.hudEnabled) continue;
             try {
@@ -72,7 +103,7 @@ final class PaperMarker implements Runnable {
             List<String> lines = s.hudLines(c, same ? flat : -1, DeathSpot.arrow(s.angleFrom(l.getX(), l.getZ(), l.getYaw())), now);
             if (!lines.isEmpty()) actionBar(p, actionBarText(lines, c));
         }
-        if (same && s.markerShows(c, Math.sqrt(dx * dx + dy * dy + dz * dz), now)) {
+        if (same && !p.isDead() && s.markerShows(c, Math.sqrt(dx * dx + dy * dy + dz * dz), now)) {
             for (double[] pt : s.markerPoints(c)) particle(p, c, pt[0], pt[1], pt[2]);
         }
     }

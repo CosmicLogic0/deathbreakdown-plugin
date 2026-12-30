@@ -50,6 +50,33 @@ final class SelfTest {
             check(gearPages.size() >= 2 && gearPages.size() <= 6, "gear pages = " + gearPages.size());
             for (String page : gearPages) check(RecapBook.lines(page) <= RecapBook.PAGE_LINES, "gear page fits: " + page.replace('\n', '/'));
             report.append("gear ok; ");
+            // 1.7.0: what someone drops, with the inside of a shulker box, in chat and in the book
+            ItemStack box = new ItemStack(org.bukkit.Material.valueOf("PURPLE_SHULKER_BOX"));
+            org.bukkit.inventory.meta.BlockStateMeta boxMeta = (org.bukkit.inventory.meta.BlockStateMeta) box.getItemMeta();
+            org.bukkit.block.ShulkerBox inBox = (org.bukkit.block.ShulkerBox) boxMeta.getBlockState();
+            inBox.getInventory().addItem(new ItemStack(org.bukkit.Material.TORCH, 5));
+            boxMeta.setBlockState(inBox);
+            box.setItemMeta(boxMeta);
+            java.util.List<com.cosmiclogic.deathbreakdown.core.Drop> lost = new java.util.ArrayList<com.cosmiclogic.deathbreakdown.core.Drop>();
+            lost.add(PaperGear.drop(new ItemStack(org.bukkit.Material.DIRT, 64), false));
+            lost.add(PaperGear.drop(new ItemStack(org.bukkit.Material.DIRT, 20), false));
+            lost.add(PaperGear.drop(box, false));
+            lost = com.cosmiclogic.deathbreakdown.core.Drop.merge(lost);
+            check(lost.size() == 2 && "5x Torch".equals(lost.get(0).inside) && "84x Dirt".equals(lost.get(1).label()), "drops: " + lost.get(0).lines());
+            Recap died = new Recap("Tester", "x", now, 10_000, r.hits, gear, lost);
+            died.level = 23;
+            check(RecapChat.hoverText(died, plugin.view).contains("84x Dirt") == plugin.view.showDrops, "drops in the hover");
+            boolean dropPage = false;
+            for (String page : RecapBook.pages(died, plugin.view)) dropPage |= page.contains("84x Dirt") && page.contains("level 23");
+            check(dropPage == plugin.view.showDrops, "drops in the book");
+            java.util.List<com.cosmiclogic.deathbreakdown.core.Drop> many = new java.util.ArrayList<com.cosmiclogic.deathbreakdown.core.Drop>();
+            for (int i = 0; i < 41; i++) many.add(new com.cosmiclogic.deathbreakdown.core.Drop(new Gear(Gear.Slot.MAINHAND, "minecraft:dirt",
+                    "A very long item name someone typed at an anvil " + i, 0, 0, null), 64, false, "64x Something with a long name, 64x Something else with a long name"));
+            java.util.List<String> dropPages = RecapBook.dropPages(new Recap("Tester", "x", now, 10_000, r.hits, null, many), plugin.view);
+            check(dropPages.size() == 6, "drop pages = " + dropPages.size());
+            for (String page : dropPages) check(RecapBook.lines(page) <= RecapBook.PAGE_LINES, "drop page fits: " + page.replace('\n', '/'));
+            check(PaperMarker.despawnTicks("world") > 0, "item-despawn-rate");
+            report.append("drops ok (items stay ").append(PaperMarker.despawnTicks("world") / 20).append(" s); ");
             check(r.hits.size() == 3 && r.finalBlow().finalBlow, "recap built");
             report.append("recap ok; ");
 

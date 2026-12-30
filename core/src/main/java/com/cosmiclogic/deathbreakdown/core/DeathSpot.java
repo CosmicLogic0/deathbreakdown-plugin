@@ -17,6 +17,8 @@ public final class DeathSpot {
     public final String killer;
     /** Set once the player gets back to the spot (then the marker can hide). */
     public boolean reached;
+    /** Counts how long the dropped items stay (1.7.0); null = nothing was dropped. */
+    public ItemTimer items;
 
     public DeathSpot(double x, double y, double z, String dim, long timeMs, String killer) {
         this.x = x; this.y = y; this.z = z; this.dim = dim; this.timeMs = timeMs; this.killer = killer == null ? "" : killer;
@@ -67,12 +69,15 @@ public final class DeathSpot {
         String who = killer.isEmpty() ? "Last death" : killer;
         String where = dist < 0 ? "in " + dimensionName(dim) : dist + " blocks " + arrow;
         String when = RecapText.ago(timeMs, now);
+        String left = c.hudShowItems && items != null ? items.text() : "";
+        if (!left.isEmpty()) left = "Items: " + left;
         String coords = String.format(Locale.ROOT, "%d, %d, %d", (int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z));
         if (c.hudCompact) {
             StringBuilder b = new StringBuilder("☠");
             if (c.hudShowKiller) b.append(' ').append(who);
             if (c.hudShowDistance) b.append(" · ").append(where);
             if (c.hudShowTime) b.append(" · ").append(when);
+            if (!left.isEmpty()) b.append(" · ").append(left);
             if (c.hudShowCoords) b.append(" · ").append(coords);
             out.add(b.toString());
             return out;
@@ -80,6 +85,7 @@ public final class DeathSpot {
         out.add("☠ " + (c.hudShowKiller ? who : "Last death"));
         if (c.hudShowDistance) out.add(where);
         if (c.hudShowTime) out.add(when);
+        if (!left.isEmpty()) out.add(left);
         if (c.hudShowCoords) out.add(coords);
         return out;
     }

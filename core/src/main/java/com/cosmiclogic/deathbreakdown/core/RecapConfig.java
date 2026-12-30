@@ -56,13 +56,15 @@ public final class RecapConfig {
     public String hudCorner = "top_right";
     public int hudX = 4, hudY = 4, hudScale = 100, hudOpacity = 50;
     public boolean hudBackground = true, hudShowKiller = true, hudShowDistance = true, hudShowTime = true,
-            hudShowCoords = false, hudCompact = false;
+            hudShowCoords = false, hudShowItems = true, hudCompact = false;
     public int hudMinutes = 10;
     public boolean soundOnOpen = false;
     public String soundKind = "page";
     public int soundVolume = 100;
     // Added in 1.3.0
     public boolean showGear = true;       // the armor and items you had on
+    public boolean itemsWarning = true;   // a line above the hotbar a minute before your items disappear
+    public boolean showDrops = true;      // the list of what you dropped
     // Added in 1.4.0
     public boolean showDeathCount = true; // "Death number 12, 3 since you joined."
 

@@ -43,7 +43,19 @@ final class RecapChat {
         if (!count.isEmpty()) LogicText.send(p, " " + k(v, Palette.Slot.INFO, "&7") + count);
         String gear = v.showGear ? RecapText.gearLine(r) : "";
         if (!gear.isEmpty()) LogicText.send(p, " " + k(v, Palette.Slot.INFO, "&7") + gear);
+        String drops = v.showDrops ? safe(RecapText.dropsLine(r, RecapText.HOVER_DROPS)) : "";
+        if (!drops.isEmpty()) LogicText.send(p, " " + k(v, Palette.Slot.INFO, "&7") + drops);
         LogicText.send(p, " " + k(v, Palette.Slot.SUMMARY, "&f") + RecapText.summary(r, v.hearts));
+    }
+
+    /** An "&" in an item's name must not turn into a color code. */
+    private static String safe(String s) { return s.replaceAll("&(?=[0-9a-fk-orxA-FK-ORX#])", "\uFF06"); }
+
+    /** "/db items": everything the player dropped, and about how long it stays there. */
+    static void sendItems(Player p, Recap r, RecapConfig v, String left) {
+        String line = safe(RecapText.dropsLine(r, Integer.MAX_VALUE));
+        LogicText.send(p, prefix(v), line.isEmpty() ? "&7You didn't drop anything that time." : k(v, Palette.Slot.SUMMARY, "&f") + line);
+        if (!left.isEmpty()) LogicText.send(p, " " + k(v, Palette.Slot.TIP, "&e") + "On the ground: " + left + ".");
     }
 
     static String line(Hit h, Recap r, RecapConfig v) {
@@ -69,6 +81,8 @@ final class RecapChat {
         if (!count.isEmpty()) b.append("\n").append(k(v, Palette.Slot.INFO, "&7")).append(count);
         String gear = v.showGear ? RecapText.gearLine(r) : "";
         if (!gear.isEmpty()) b.append("\n").append(k(v, Palette.Slot.INFO, "&7")).append(gear);
+        String drops = v.showDrops ? safe(RecapText.dropsLine(r, RecapText.HOVER_DROPS)) : "";
+        if (!drops.isEmpty()) b.append("\n").append(k(v, Palette.Slot.INFO, "&7")).append(drops);
         boolean header = true;
         for (String s : RecapText.hoverLines(r, v.hearts, HOVER_HITS)) {
             if (s.isEmpty()) { header = true; continue; }

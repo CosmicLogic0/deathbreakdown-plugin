@@ -1,11 +1,14 @@
 package com.cosmiclogic.deathbreakdown.paper;
 
 import com.cosmiclogic.deathbreakdown.core.DamageLabels;
+import com.cosmiclogic.deathbreakdown.core.Drop;
 import com.cosmiclogic.deathbreakdown.core.Gear;
+import org.bukkit.block.ShulkerBox;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.inventory.EntityEquipment;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.BlockStateMeta;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -28,6 +31,49 @@ final class PaperGear {
         add(out, Gear.Slot.MAINHAND, eq.getItemInMainHand());
         add(out, Gear.Slot.OFFHAND, eq.getItemInOffHand());
         return out;
+    }
+
+    /**
+     * What this player is dropping (1.7.0): the event's own list, so what other plugins changed is in it, plus the
+     * things that vanish. Nothing when the inventory is kept.
+     */
+    static List<Drop> drops(org.bukkit.event.entity.PlayerDeathEvent e) {
+        List<Drop> out = new ArrayList<Drop>();
+        if (e.getKeepInventory()) return out;
+        for (ItemStack it : e.getDrops()) {
+            Drop d = drop(it, false);
+            if (d != null) out.add(d);
+        }
+        for (ItemStack it : e.getEntity().getInventory().getContents()) {
+            Drop d = drop(it, true);
+            if (d != null && d.item.enchants.contains("Curse of Vanishing")) out.add(d);
+        }
+        return Drop.merge(out);
+    }
+
+    static Drop drop(ItemStack it, boolean gone) {
+        Gear g = of(Gear.Slot.MAINHAND, it);
+        return g == null ? null : new Drop(g, it.getAmount(), gone, inside(it));
+    }
+
+    /** "64x Diamond, 3x Torch" for a shulker box, "" for anything else. */
+    private static String inside(ItemStack it) {
+        try {
+            if (!it.getType().name().endsWith("SHULKER_BOX") || !(it.getItemMeta() instanceof BlockStateMeta)) return "";
+            BlockStateMeta meta = (BlockStateMeta) it.getItemMeta();
+            if (!meta.hasBlockState() || !(meta.getBlockState() instanceof ShulkerBox)) return "";
+            List<String> names = new ArrayList<String>();
+            List<Integer> counts = new ArrayList<Integer>();
+            for (ItemStack in : ((ShulkerBox) meta.getBlockState()).getInventory().getContents()) {
+                Gear g = of(Gear.Slot.MAINHAND, in);
+                if (g == null) continue;
+                names.add(g.name);
+                counts.add(in.getAmount());
+            }
+            return Drop.list(names, counts);
+        } catch (Throwable t) {
+            return "";
+        }
     }
 
     private static void add(List<Gear> out, Gear.Slot slot, ItemStack it) {
@@ -60,6 +106,8 @@ final class PaperGear {
         } catch (Throwable old) {
             key = legacy(e);
         }
+        if (key.equalsIgnoreCase("vanishing_curse")) return "Curse of Vanishing"; // what the game calls it
+        if (key.equalsIgnoreCase("binding_curse")) return "Curse of Binding";
         if (key.equals("sweeping")) key = "sweeping_edge";
         String name = DamageLabels.pretty(key.toUpperCase(Locale.ROOT)).replace(" Of ", " of ").replace(" The ", " the ");
         if (level == 1 && e.getMaxLevel() == 1) return name;

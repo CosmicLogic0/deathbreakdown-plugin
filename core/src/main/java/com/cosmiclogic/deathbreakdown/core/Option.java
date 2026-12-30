@@ -48,6 +48,7 @@ public final class Option {
         o.add(bool("saveHistory", GENERAL, "Keep after restart", "Keep your last deaths in the world folder so they survive leaving and restarting.", false));
         o.add(bool("chatSummary", GENERAL, "Chat summary", "Post a one-line summary in chat when you die.", false));
         o.add(bool("showTip", GENERAL, "Tip line", "Show one short tip, e.g. \"Fire Protection IV would have stopped 5.2❤ more.\"", false));
+        o.add(bool("itemsWarning", GENERAL, "Items warning", "Warn above the hotbar when your dropped items have about a minute left.", true));
         o.add(integer("updateTicks", GENERAL, "Update speed", "How often the HUD and death marker update, in ticks (1-40; 20 ticks = 1 second).", 1, 40, 1, true));
         // Recap screen
         o.add(bool("openOnDeath", RECAP, "Open on death", "Open the recap by itself when you die.", true));
@@ -58,6 +59,7 @@ public final class Option {
         o.add(bool("showDeathMessage", RECAP, "Death message", "Show the death message at the top.", true));
         o.add(bool("showSummary", RECAP, "Summary line", "Show the one-line summary above the table.", true));
         o.add(bool("showGear", RECAP, "Gear", "Show the armor you wore and what you held when you died.", false));
+        o.add(bool("showDrops", RECAP, "Items you dropped", "List everything you dropped: the Items button, and a line in chat and in the copied text.", false));
         o.add(bool("showDeathCount", RECAP, "Death count", "Show which death this was and how often this killer got you.", false));
         o.add(bool("showLegend", RECAP, "Legend", "Explain the Armor, Enchants and Other columns under the table.", true));
         o.add(bool("compact", RECAP, "Compact mode", "Tighter rows, no death message, tip, count, gear or legend: more hits fit.", true));
@@ -97,6 +99,7 @@ public final class Option {
         o.add(bool("hudShowDistance", HUD, "Line: distance", "Show how far away and which way the spot is.", true));
         o.add(bool("hudShowTime", HUD, "Line: time", "Show how long ago you died.", true));
         o.add(bool("hudShowCoords", HUD, "Line: coordinates", "Show the coordinates of the spot.", true));
+        o.add(bool("hudShowItems", HUD, "Line: items left", "Show about how long your dropped items stay. The clock only runs while that place is loaded.", true));
         o.add(bool("hudCompact", HUD, "Compact mode", "Everything on one short line.", true));
         o.add(integer("hudMinutes", HUD, "How long", "Minutes the HUD stays after you die (1-120).", 1, 120, 1, true));
         // Sound

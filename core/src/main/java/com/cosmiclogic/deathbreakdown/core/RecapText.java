@@ -186,6 +186,37 @@ public final class RecapText {
         return out;
     }
 
+    /** "86 items, 3 kinds" for the top of the list. */
+    public static String dropsTitle(Recap r) {
+        int n = r.dropCount(), kinds = 0, gone = 0;
+        for (Drop d : r.drops) if (d.gone) gone += d.count; else kinds++;
+        String out = n + (n == 1 ? " item" : " items") + (kinds > 1 ? ", " + kinds + " kinds" : "");
+        if (gone > 0) out += ", " + gone + " vanished";
+        return r.level > 0 ? out + ", level " + r.level : out;
+    }
+
+    /**
+     * "Dropped 86 items: 84x Dirt, Iron Helmet (Protection IV), Torch." with at most {@code max} kinds, then "and 5
+     * more"; or "" when nothing was lost.
+     */
+    public static String dropsLine(Recap r, int max) {
+        StringBuilder left = new StringBuilder(), gone = new StringBuilder();
+        int shown = 0, more = 0;
+        for (Drop d : r.drops) {
+            StringBuilder b = d.gone ? gone : left;
+            if (!d.gone && shown++ >= max) { more++; continue; }
+            b.append(b.length() == 0 ? "" : ", ").append(d.text());
+        }
+        int n = r.dropCount();
+        String out = left.length() == 0 ? "" : "Dropped " + n + (n == 1 ? " item: " : " items: ") + left + (more > 0 ? " and " + more + " more" : "") + ".";
+        if (gone.length() > 0) out += (out.isEmpty() ? "" : " ") + "Vanished (curse): " + gone + ".";
+        if (r.level > 0) out += (out.isEmpty() ? "" : " ") + "Lost level " + r.level + ".";
+        return out;
+    }
+
+    /** How many kinds of items the chat hover names (the rest: /db items). */
+    public static final int HOVER_DROPS = 8;
+
     /** "Death number 12, 3 since you joined. Zombie killed you 5 times.", or "" when it isn't known. */
     public static String countLine(Recap r) {
         if (r.deathNumber <= 0) return "";
@@ -207,6 +238,8 @@ public final class RecapText {
         if (!count.isEmpty()) b.append(count).append('\n');
         String gear = gearLine(r);
         if (!gear.isEmpty()) b.append(gear).append('\n');
+        String drops = dropsLine(r, Integer.MAX_VALUE);
+        if (!drops.isEmpty()) b.append(drops).append('\n');
         for (Hit h : r.hits) {
             b.append(h.finalBlow ? "> " : "  ").append(time(h, r)).append("  ").append(source(h))
                     .append("  [").append(DamageLabels.label(h.typeId)).append("]  ").append(amount(h.raw, hearts));

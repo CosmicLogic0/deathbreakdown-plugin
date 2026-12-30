@@ -95,6 +95,7 @@ public final class DeathBreakdownPlugin extends JavaPlugin implements Listener {
         v.showOther = c.getBoolean("show.other", true);
         v.showHealthLeft = c.getBoolean("show.health-left", true);
         v.showGear = c.getBoolean("show.gear", true);
+        v.showDrops = c.getBoolean("show.drops", true);
         v.showDeathCount = c.getBoolean("show.death-count", true);
         v.showTip = c.getBoolean("show-tip", true);
         v.historySize = range(c, "history-size", 5, 1, 20);
@@ -172,7 +173,8 @@ public final class DeathBreakdownPlugin extends JavaPlugin implements Listener {
         final Player p = e.getEntity();
         String msg = e.getDeathMessage();
         Hit fallback = PaperDamage.fallback(p);
-        final Recap r = hits.onDeath(p.getUniqueId(), p.getName(), msg == null ? "" : msg, System.currentTimeMillis(), fallback, PaperGear.read(p));
+        final Recap r = hits.onDeath(p.getUniqueId(), p.getName(), msg == null ? "" : msg, System.currentTimeMillis(), fallback, PaperGear.read(p), PaperGear.drops(e));
+        if (!e.getKeepLevel()) r.level = p.getLevel();
         stats.onDeath(p.getUniqueId(), r);
         saveHistory(p.getUniqueId());
         marker.onDeath(p, r);
@@ -329,7 +331,7 @@ public final class DeathBreakdownPlugin extends JavaPlugin implements Listener {
         if (history.isEmpty()) { LogicText.send(p, prefix(p), "&7No death recap yet. It appears here after you die (/" + label + " help)."); return true; }
         Recap r = history.get(history.size() - 1);
         if (sub.equals("history")) { RecapChat.sendHistory(p, history, view, join(args, args.length)); return true; }
-        if (sub.equals("show")) {
+        if (sub.equals("show") || sub.equals("items")) {
             int n = 1;
             try { n = Integer.parseInt(args.length > 1 ? args[1] : "1"); } catch (NumberFormatException ignored) {}
             if (n < 1 || n > history.size()) {
@@ -337,7 +339,8 @@ public final class DeathBreakdownPlugin extends JavaPlugin implements Listener {
                 return true;
             }
             r = history.get(history.size() - n);
-            if (!openBook(p, r)) RecapChat.sendFull(p, r, view);
+            if (sub.equals("items")) RecapChat.sendItems(p, r, view, marker.itemsLeft(p.getUniqueId(), r));
+            else if (!openBook(p, r)) RecapChat.sendFull(p, r, view);
             return true;
         }
         if (sub.equals("copy")) { RecapChat.sendCopy(p, r, view); return true; }
@@ -358,7 +361,7 @@ public final class DeathBreakdownPlugin extends JavaPlugin implements Listener {
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         List<String> all = new ArrayList<String>();
         if (args.length == 1) {
-            java.util.Collections.addAll(all, "help", "history", "show", "stats", "chat", "book", "copy");
+            java.util.Collections.addAll(all, "help", "history", "show", "items", "stats", "chat", "book", "copy");
             if (sender.hasPermission("deathbreakdown.settings")) all.add("settings");
             if (sender.hasPermission("deathbreakdown.others")) all.add("player");
             if (sender.hasPermission("deathbreakdown.reload")) all.add("reload");
@@ -393,6 +396,7 @@ public final class DeathBreakdownPlugin extends JavaPlugin implements Listener {
         LogicText.send(s, " &b" + c + " history &7- your last " + view.historySize + " deaths, click one to open it");
         LogicText.send(s, " &b" + c + " history <cause> &7- only those deaths, like " + c + " history creeper");
         LogicText.send(s, " &b" + c + " show <number> &7- open one from the history (1 = newest)");
+        LogicText.send(s, " &b" + c + " items &7- everything you dropped when you died (add a number for an older death)");
         LogicText.send(s, " &b" + c + " stats &7- how often you died, and what killed you the most");
         LogicText.send(s, " &b" + c + " copy &7- copy your last recap as text");
         if (s.hasPermission("deathbreakdown.settings")) LogicText.send(s, " &b" + c + " settings &7- your colors, death marker, action bar and sound");

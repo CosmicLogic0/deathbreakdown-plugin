@@ -61,6 +61,10 @@ public final class HitLog {
 
     /** Same, with what the player wore and held. */
     public synchronized Recap onDeath(UUID player, String victim, String deathMessage, long nowMs, Hit fallback, List<Gear> gear) {
+        return onDeath(player, victim, deathMessage, nowMs, fallback, gear, null);
+    }
+
+    public synchronized Recap onDeath(UUID player, String victim, String deathMessage, long nowMs, Hit fallback, List<Gear> gear, List<Drop> drops) {
         Deque<Hit> q = recent.remove(player);
         List<Hit> hits = new ArrayList<Hit>();
         if (q != null) {
@@ -72,7 +76,7 @@ public final class HitLog {
             int i = hits.size() - 1;
             hits.set(i, hits.get(i).asFinalBlow());
         }
-        Recap r = new Recap(victim, deathMessage, nowMs, windowMs, Collections.unmodifiableList(hits), gear);
+        Recap r = new Recap(victim, deathMessage, nowMs, windowMs, Collections.unmodifiableList(hits), gear, drops);
         Deque<Recap> h = history.get(player);
         if (h == null) { h = new ArrayDeque<Recap>(); history.put(player, h); }
         h.addLast(r);

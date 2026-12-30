@@ -777,4 +777,118 @@ public final class CoreTest {
         yes(RecapText.plainText(r, true).contains(RecapText.tip(r, true) + "\n" + RecapText.fact(r)) || RecapText.fact(r).isEmpty(), RecapText.plainText(r, true));
         yes(RecapText.tip(r, true).length() <= 60, "fits a book line");
     }
+
+    // ---- 1.7.0: what you dropped ----
+
+    static Drop drop(String id, int count, int maxDamage, boolean gone, String... ench) {
+        return new Drop(new Gear(Gear.Slot.MAINHAND, "minecraft:" + id, id, 0, maxDamage, java.util.Arrays.asList(ench)), count, gone);
+    }
+
+    static Recap withDrops(List<Drop> d) {
+        Recap p = sampleRecap();
+        return new Recap(p.victim, p.deathMessage, p.timeMs, p.windowMs, p.hits, null, d);
+    }
+
+    public static void testDropsMergeAndText() {
+        List<Drop> d = new ArrayList<Drop>();
+        d.add(drop("Torch", 3, 0, false));
+        d.add(drop("Dirt", 64, 0, false));
+        d.add(drop("Pickaxe", 1, 250, false));
+        d.add(drop("Dirt", 20, 0, false));
+        d.add(drop("Helmet", 1, 165, false, "Protection IV"));
+        d.add(drop("Boots", 1, 165, true, "Vanishing Curse"));
+        Recap r = withDrops(Drop.merge(d));
+        eq(5, r.drops.size());
+        eq(89, r.dropCount());
+        eq("89 items, 4 kinds, 1 vanished", RecapText.dropsTitle(r));
+        eq("Dropped 89 items: Helmet (Protection IV), Pickaxe, 84x Dirt, 3x Torch. Vanished (curse): Boots (Vanishing Curse).", RecapText.dropsLine(r, 9));
+        yes(RecapText.dropsLine(r, 2).startsWith("Dropped 89 items: Helmet (Protection IV), Pickaxe and 2 more."), RecapText.dropsLine(r, 2));
+        yes(RecapText.plainText(r, true).contains("84x Dirt"), "copy text has the items");
+        eq("", RecapText.dropsLine(sampleRecap(), 9));
+        eq("[84x Dirt]", r.drops.get(3).lines().toString());
+    }
+
+    public static void testDropsRoundTrip() {
+        List<Drop> d = new ArrayList<Drop>();
+        d.add(drop("Dirt", 84, 0, false));
+        d.add(drop("Boots", 1, 165, true, "Vanishing Curse"));
+        for (String s : new String[]{RecapCodec.encodeDeath(withDrops(d)), RecapCodec.encodeReplay(withDrops(d))}) {
+            Recap b = RecapCodec.decode(s);
+            eq(2, b.drops.size());
+            eq(84, b.drops.get(0).count);
+            yes(b.drops.get(1).gone && !b.drops.get(0).gone, "vanished flag");
+            eq(0, b.gear.size());
+            eq(0, b.deathNumber); // unknown stays unknown
+            eq(1, new java.util.HashSet<Integer>(java.util.Arrays.asList(b.hits.size(), sampleRecap().hits.size())).size());
+        }
+        eq(0, RecapCodec.decode(RecapCodec.encodeDeath(sampleRecap())).drops.size()); // from 1.6.0
+        eq(0, Drop.decode("nonsense").size());
+        eq(0, Drop.decode("MAINHAND\u001fa\u001fb\u001f0\u001f0\u001f\u001fbanana\u001f0").size());
+    }
+
+    public static void testDropsHuge() {
+        List<Drop> d = new ArrayList<Drop>();
+        String[] ench = new String[12];
+        java.util.Arrays.fill(ench, "A modded enchantment with an extremely long name, sixty chars");
+        for (int i = 0; i < 200; i++) d.add(drop("Thing " + i, 1, 10, false, ench));
+        eq(Drop.MAX_KINDS, Drop.merge(d).size());
+        Recap r = withDrops(Drop.merge(d)), b = RecapCodec.decode(RecapCodec.encodeDeath(r));
+        yes(RecapCodec.encodeDeath(r).length() <= RecapCodec.MAX_CHARS, "fits the packet");
+        yes(b.drops.size() > 5, "kept what fits");
+        eq(r.hits.size(), b.hits.size());
+    }
+
+    public static void testDropsInsideAndLevel() {
+        eq("84x Dirt, 3x Torch, Bow", Drop.list(java.util.Arrays.asList("Torch", "Dirt", "Bow", "Dirt"), java.util.Arrays.asList(3, 64, 1, 20)));
+        List<String> many = new ArrayList<String>();
+        List<Integer> ones = new ArrayList<Integer>();
+        for (int i = 0; i < 200; i++) { many.add("Some item number " + i); ones.add(1); }
+        String l = Drop.list(many, ones);
+        yes(l.length() <= Drop.MAX_INSIDE && l.endsWith(" and more"), l);
+        List<Drop> d = new ArrayList<Drop>();
+        Gear box = new Gear(Gear.Slot.MAINHAND, "minecraft:shulker_box", "Shulker Box", 0, 0, null);
+        d.add(new Drop(box, 1, false, "64x Diamond"));
+        d.add(new Drop(box, 1, false, "3x Torch"));
+        d = Drop.merge(d);
+        eq(2, d.size()); // different things inside: two lines
+        Recap r = withDrops(d);
+        r.level = 23;
+        Recap b = RecapCodec.decode(RecapCodec.encodeReplay(r));
+        eq(23, b.level);
+        eq("64x Diamond", b.drops.get(0).inside);
+        eq("[Shulker Box, Inside: 64x Diamond]", b.drops.get(0).lines().toString());
+        eq("Dropped 2 items: Shulker Box [64x Diamond], Shulker Box [3x Torch]. Lost level 23.", RecapText.dropsLine(b, 9));
+        eq("2 items, 2 kinds, level 23", RecapText.dropsTitle(b));
+        Recap none = sampleRecap();
+        none.level = 5;
+        eq(5, RecapCodec.decode(RecapCodec.encodeDeath(none)).level); // empty pockets, still lost the levels
+    }
+
+    public static void testItemTimer() {
+        ItemTimer t = new ItemTimer(7);
+        long now = 1_000_000L;
+        t.tick(now, true, 100);
+        for (int i = 0; i < 28; i++) t.tick(now += 1000, true, 100);
+        eq("about 4:32 left", t.text());
+        for (int i = 0; i < 100; i++) t.tick(now += 1000, false, 500); // far away: the clock stands still
+        eq("about 4:32 left", t.text());
+        t.tick(now += 60_000, true, 100); // nobody was counting
+        eq(272_000L, t.leftMs());
+        yes(!t.warnNow(), "no warning yet");
+        for (int i = 0; i < 212; i++) t.tick(now += 1000, true, 100);
+        eq("about 1:00 left", t.text());
+        yes(t.warnNow() && !t.warnNow(), "warns once");
+        for (int i = 0; i < 61; i++) t.tick(now += 1000, true, 100);
+        eq("probably gone", t.text());
+        yes(t.gone(), "gone");
+        ItemTimer u = new ItemTimer(8);
+        for (int i = 0; i < 10; i++) u.tick(now += 1000, true, 1);
+        eq("", u.text()); // back at the spot
+        DeathSpot s = new DeathSpot(0, 64, 0, "world", now, "Lava");
+        s.items = new ItemTimer(9);
+        RecapConfig c = new RecapConfig();
+        eq("Items: about 5:00 left", s.hudLines(c, 5, "", now).get(3));
+        c.hudShowItems = false;
+        eq(3, s.hudLines(c, 5, "", now).size());
+    }
 }

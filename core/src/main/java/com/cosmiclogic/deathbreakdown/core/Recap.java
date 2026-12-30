@@ -11,17 +11,25 @@ public final class Recap {
     public final List<Hit> hits; // oldest first; the last one is the final blow
     /** What the player wore and held when they died (1.3.0); empty if nothing, or if an older version made this recap. */
     public final List<Gear> gear;
+    /** What the player lost (1.7.0); empty if nothing, with keepInventory, or if an older version made this recap. */
+    public final List<Drop> drops;
     /**
      * Which death this was (1.4.0): of all of them, since the player joined, and by this killer. 0 = not known (an older
      * version made this recap). Set once by {@link DeathStats#onDeath} right after the recap is built.
      */
     public volatile int deathNumber, sessionDeaths, killerDeaths;
+    /** The experience level that was lost (1.7.0); 0 = none, or not known. Set right after the recap is built. */
+    public volatile int level;
 
     public Recap(String victim, String deathMessage, long timeMs, long windowMs, List<Hit> hits) {
         this(victim, deathMessage, timeMs, windowMs, hits, null);
     }
 
     public Recap(String victim, String deathMessage, long timeMs, long windowMs, List<Hit> hits, List<Gear> gear) {
+        this(victim, deathMessage, timeMs, windowMs, hits, gear, null);
+    }
+
+    public Recap(String victim, String deathMessage, long timeMs, long windowMs, List<Hit> hits, List<Gear> gear, List<Drop> drops) {
         this.victim = victim == null ? "" : victim;
         this.deathMessage = deathMessage == null ? "" : deathMessage;
         this.timeMs = timeMs;
@@ -29,9 +37,14 @@ public final class Recap {
         this.hits = hits;
         this.gear = gear == null ? java.util.Collections.<Gear>emptyList()
                 : java.util.Collections.unmodifiableList(new java.util.ArrayList<Gear>(gear));
+        this.drops = drops == null ? java.util.Collections.<Drop>emptyList()
+                : java.util.Collections.unmodifiableList(new java.util.ArrayList<Drop>(drops));
     }
 
     public Hit finalBlow() { return hits.isEmpty() ? null : hits.get(hits.size() - 1); }
+
+    /** How many items were dropped (not the ones that vanished). */
+    public int dropCount() { int n = 0; for (Drop d : drops) if (!d.gone) n += d.count; return n; }
 
     public float totalRaw() { float t = 0; for (Hit h : hits) t += h.raw; return t; }
     public float totalDealt() { float t = 0; for (Hit h : hits) t += h.dealt; return t; }

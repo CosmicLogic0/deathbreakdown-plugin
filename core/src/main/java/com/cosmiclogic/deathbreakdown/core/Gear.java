@@ -92,10 +92,12 @@ public final class Gear {
     }
 
     /** No control characters or color codes, not too long. */
-    private static String clean(String s) {
+    private static String clean(String s) { return clean(s, MAX_TEXT); }
+
+    static String clean(String s, int max) {
         if (s == null) return "";
         StringBuilder b = new StringBuilder();
-        for (int i = 0; i < s.length() && b.length() < MAX_TEXT; i++) {
+        for (int i = 0; i < s.length() && b.length() < max; i++) {
             char c = s.charAt(i);
             if (c == '\u00a7') { i++; continue; }
             if (c >= ' ') b.append(c);

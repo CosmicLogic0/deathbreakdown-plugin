@@ -20,7 +20,7 @@ import java.util.UUID;
 public final class RecapStore {
     private static final Charset UTF8 = Charset.forName("UTF-8");
     /** Files bigger than this are ignored (someone pasted junk into the folder). */
-    public static final int MAX_FILE_BYTES = 256 * 1024;
+    public static final int MAX_FILE_BYTES = 1024 * 1024;
 
     private RecapStore() {}
 

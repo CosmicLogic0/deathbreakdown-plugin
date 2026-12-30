@@ -13,6 +13,7 @@ import java.util.Locale;
  * history). 1.0.0 readers ignore it, and a missing flag reads as "unknown".
  * Since 1.3.0 a 6th field holds the gear (see {@link Gear}); older readers ignore it.
  * Since 1.4.0 a 7th field holds "death number,deaths since joining,deaths by this killer".
+ * Since 1.7.0 an 8th field holds the items that were lost (see {@link Drop}), and a 9th the experience level.
  */
 public final class RecapCodec {
     private RecapCodec() {}
@@ -54,8 +55,10 @@ public final class RecapCodec {
             b.append(HEADER).append('\n');
             b.append(esc(r.victim)).append('\t').append(esc(r.deathMessage)).append('\t').append(r.timeMs).append('\t').append(r.windowMs);
             if (flag != null) b.append('\t').append(flag);
-            if (flag != null && (!r.gear.isEmpty() || r.deathNumber > 0)) b.append('\t').append(esc(Gear.encode(r.gear)));
-            if (flag != null && r.deathNumber > 0) b.append('\t').append(r.deathNumber).append(',').append(r.sessionDeaths).append(',').append(r.killerDeaths);
+            boolean drops = flag != null && (!r.drops.isEmpty() || r.level > 0);
+            if (flag != null && (!r.gear.isEmpty() || r.deathNumber > 0 || drops)) b.append('\t').append(esc(Gear.encode(r.gear)));
+            if (flag != null && (r.deathNumber > 0 || drops)) b.append('\t').append(r.deathNumber).append(',').append(r.sessionDeaths).append(',').append(r.killerDeaths);
+            if (drops) b.append('\t').append(esc(Drop.encode(r.drops))).append('\t').append(r.level);
             b.append('\n');
             for (Hit h : hits) {
                 b.append(h.timeMs).append('\t').append(esc(h.source)).append('\t').append(esc(h.weapon)).append('\t')
@@ -89,8 +92,10 @@ public final class RecapCodec {
                         "1".equals(p[13])));
             }
             Recap r = new Recap(un(top[0]), un(top[1]), Long.parseLong(top[2]), Long.parseLong(top[3]),
-                    Collections.unmodifiableList(hits), top.length > 5 ? Gear.decode(un(top[5])) : null);
+                    Collections.unmodifiableList(hits), top.length > 5 ? Gear.decode(un(top[5])) : null,
+                    top.length > 7 ? Drop.decode(un(top[7])) : null);
             if (top.length > 6) counts(r, top[6]);
+            if (top.length > 8) r.level = level(top[8]);
             return r;
         } catch (RuntimeException e) {
             return null;
@@ -123,6 +128,10 @@ public final class RecapCodec {
             } else b.append(c);
         }
         return b.toString();
+    }
+
+    private static int level(String s) {
+        try { return Math.max(0, Integer.parseInt(s)); } catch (NumberFormatException e) { return 0; }
     }
 
     /** Numbers that can't be read leave the counts unknown; the recap itself still opens. */

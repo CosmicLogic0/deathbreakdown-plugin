@@ -147,8 +147,9 @@ final class SettingsSelfTest {
             DeathSpot spot = new DeathSpot(0, 64, 0, "world", System.currentTimeMillis() - 30_000, "Zombie (Iron Sword)");
             RecapConfig hud = new RecapConfig();
             hud.hudEnabled = true;
+            spot.items = new com.cosmiclogic.deathbreakdown.core.ItemTimer(1);
             String bar = PaperMarker.actionBarText(spot.hudLines(hud, 12, DeathSpot.arrow(0), System.currentTimeMillis()), hud);
-            check(bar.contains("Zombie (Iron Sword)") && bar.contains("12 blocks") && bar.contains("ago"), "action bar: " + bar);
+            check(bar.contains("Zombie (Iron Sword)") && bar.contains("12 blocks") && bar.contains("ago") && bar.contains("about 5:00 left"), "action bar: " + bar);
             report.append("action bar ok; ");
 
             // 8. Every particle type exists here (LogicLib's own selftest sends them); every sound exists.

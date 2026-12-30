@@ -1,5 +1,6 @@
 package com.cosmiclogic.deathbreakdown.paper;
 
+import com.cosmiclogic.deathbreakdown.core.Drop;
 import com.cosmiclogic.deathbreakdown.core.Gear;
 import com.cosmiclogic.deathbreakdown.core.Hit;
 import com.cosmiclogic.deathbreakdown.core.Palette;
@@ -72,6 +73,7 @@ final class RecapBook {
         }
 
         if (v.showGear) pages.addAll(gearPages(r, v));
+        if (v.showDrops) pages.addAll(dropPages(r, v));
 
         // The death count goes under the newest page so far if there's room, otherwise on its own page.
         String count = v.showDeathCount ? cut(RecapText.countLine(r), 160) : "";
@@ -121,6 +123,26 @@ final class RecapBook {
             if (!page.equals(title) && lines(page + b) > PAGE_LINES) {
                 out.add(page);
                 page = title;
+            }
+            page += b;
+        }
+        out.add(page);
+        return out;
+    }
+
+    /** 1.7.0: what the player dropped, one line each; at most 6 pages, the rest is in /db items. */
+    static List<String> dropPages(Recap r, RecapConfig v) {
+        List<String> out = new ArrayList<String>();
+        if (r.drops.isEmpty() && r.level == 0) return out;
+        String title = B(v, Palette.Slot.TITLE, "§6") + "§lYou dropped§r\n" + B(v, Palette.Slot.MUTED, "§8") + RecapText.dropsTitle(r) + "\n", page = title;
+        for (int i = 0; i < r.drops.size(); i++) {
+            Drop d = r.drops.get(i);
+            String b = "\n" + (d.gone ? B(v, Palette.Slot.MUTED, "§8") : d.item.enchants.isEmpty() ? "§0" : B(v, Palette.Slot.ENCHANTS, "§5")) + cut(d.label(), 40)
+                    + (d.inside.isEmpty() ? "" : "\n" + B(v, Palette.Slot.MUTED, "§8") + cut(d.inside, 100));
+            if (!page.equals(title) && lines(page + b) > PAGE_LINES) {
+                out.add(page);
+                page = title;
+                if (out.size() == 6) return out;
             }
             page += b;
         }
