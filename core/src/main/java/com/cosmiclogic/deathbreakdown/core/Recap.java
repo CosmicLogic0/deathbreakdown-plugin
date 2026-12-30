@@ -28,6 +28,9 @@ public final class Recap {
     /** Someone else's death (1.11.0): shared by them, or looked up by an operator. The texts say "they" then. */
     public volatile boolean foreign;
 
+    /** Pinned by the player (1.12.0): newer deaths don't push it out of the history. See {@link DeathList}. */
+    public volatile boolean pinned;
+
     public Recap(String victim, String deathMessage, long timeMs, long windowMs, List<Hit> hits) {
         this(victim, deathMessage, timeMs, windowMs, hits, null);
     }

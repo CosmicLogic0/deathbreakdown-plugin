@@ -66,7 +66,7 @@ public final class Drop {
         return b.toString();
     }
 
-    private static List<String> wrap(String s, int max) {
+    static List<String> wrap(String s, int max) {
         List<String> out = new ArrayList<String>();
         while (s.length() > max) {
             int cut = s.lastIndexOf(' ', max);

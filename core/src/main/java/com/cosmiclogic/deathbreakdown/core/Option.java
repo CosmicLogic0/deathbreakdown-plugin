@@ -44,7 +44,7 @@ public final class Option {
         // General (server side too)
         o.add(integer("windowSeconds", GENERAL, "Time window", "How many seconds before death to include (1-60).", 1, 60, 1, false));
         o.add(bool("hearts", GENERAL, "Amounts", "Show damage in hearts (on) or health points (off).", false));
-        o.add(integer("historySize", GENERAL, "Deaths kept", "How many of your last deaths to keep (1-20).", 1, 20, 1, false));
+        o.add(integer("historySize", GENERAL, "Deaths kept", "How many of your last deaths to keep (1-50). Pinned ones stay on top of that.", 1, DeathList.MAX_KEPT, 1, false));
         o.add(bool("saveHistory", GENERAL, "Keep after restart", "Keep your last deaths in the world folder so they survive leaving and restarting.", false));
         o.add(bool("chatSummary", GENERAL, "Chat summary", "Post a one-line summary in chat when you die.", false));
         o.add(bool("showTip", GENERAL, "Tip line", "Show one short tip, e.g. \"Fire Protection IV would have stopped 5.2❤ more.\"", false));

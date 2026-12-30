@@ -279,7 +279,7 @@ public final class CoreTest {
         // A 1.0.0 client reads top[0..3] and ignores the rest: check the flagged line still splits the same way.
         String s = RecapCodec.encodeDeath(sampleRecap());
         String[] top = s.split("\n", -1)[1].split("\t", -1);
-        eq(5, top.length);
+        yes(top.length >= 5, "the flag and what came later");
         eq("Steve", top[0]);
         Long.parseLong(top[2]);
         Long.parseLong(top[3]);
@@ -399,12 +399,12 @@ public final class CoreTest {
         eq(10, c.windowSeconds);            // bad number: default
         eq(true, c.hearts);                 // bad bool: default
         eq(false, c.openOnDeath);           // "no" is understood
-        eq(20, c.historySize);              // clamped
+        eq(50, c.historySize);              // clamped
         eq(false, c.showTip);               // "OFF" is understood
         yes(c.problems.size() >= 3, "problems listed: " + c.problems);
         RecapConfig again = RecapConfig.load(f); // the file was rewritten clean
         eq(0, again.problems.size());
-        eq(20, again.historySize);
+        eq(50, again.historySize);
     }
 
     public static void testBadEscapeInConfig() throws Exception {
@@ -454,9 +454,9 @@ public final class CoreTest {
         eq(15, c.windowSeconds);
         eq(false, c.hearts);
         eq(false, c.openOnDeath);
-        eq(5, c.historySize);
+        eq(10, c.historySize);
         String text = new String(java.nio.file.Files.readAllBytes(f.toPath()), "UTF-8");
-        yes(text.contains("historySize=5") && text.contains("showTip=true") && text.contains("windowSeconds=15"), text);
+        yes(text.contains("historySize=10") && text.contains("showTip=true") && text.contains("windowSeconds=15"), text);
         eq(0, c.problems.size());
     }
 
@@ -1262,5 +1262,109 @@ public final class CoreTest {
         yes(back.lines().contains(c.closeLine(true)), back.lines().toString());
         eq(0, DeathStats.Counts.decode("DS1\t4\n4\tLava\n").close); // a file from before 1.10.0
         eq(4, DeathStats.Counts.decode("DS1\t4\tx\ty\t\n4\tLava\n").total);
+    }
+
+    // ---- 1.12.0: all deaths in one list, search, pins ----
+
+    private static Recap death(long t, String killer, int hits, Drop... drops) {
+        List<Hit> h = new ArrayList<Hit>();
+        for (int i = 0; i < hits; i++) h.add(new Hit(t - hits + 1 + i, killer, "", Hit.Kind.MOB, "minecraft:mob_attack", 5, 0, 0, 0, 0, 0, 5, 0, i == hits - 1));
+        return new Recap("Steve", "Steve was slain by " + killer, t, 10_000, h, null, java.util.Arrays.asList(drops));
+    }
+
+    private static Drop drop(String name, int n, String inside) {
+        return new Drop(new Gear(Gear.Slot.values()[0], "minecraft:x", name, 0, 0, null), n, false, inside);
+    }
+
+    private static List<Recap> four() {
+        List<Recap> h = new ArrayList<Recap>();
+        h.add(death(1000, "Zombie", 3, drop("Diamond Pickaxe", 1, "")));
+        h.add(death(2000, "Creeper", 1));
+        h.add(death(3000, "Iron Golem", 2, drop("Dirt", 64, ""), drop("Purple Shulker Box", 1, "12x Diamond")));
+        h.add(death(4000, "Creeper", 2, drop("Torch", 5, "")));
+        return h;
+    }
+
+    public static void testListSearch() {
+        List<Recap> h = four();
+        eq("[0, 1, 2, 3]", DeathList.rows(h, " ", false, DeathList.Sort.NEWEST).toString());
+        eq("[0, 2]", DeathList.rows(h, "creepers", false, DeathList.Sort.NEWEST).toString());
+        eq("[1]", DeathList.rows(h, "iron golem", false, DeathList.Sort.NEWEST).toString());
+        eq("[1, 3]", DeathList.rows(h, "Diamond", false, DeathList.Sort.NEWEST).toString());
+        eq("[0]", DeathList.rows(h, "torch creeper", false, DeathList.Sort.NEWEST).toString()); // every word fits something
+        eq("[]", DeathList.rows(h, "torch zombie", false, DeathList.Sort.NEWEST).toString());
+        eq("Dropped Diamond Pickaxe", DeathList.found(h.get(0), "diamond"));
+        eq("Dropped Purple Shulker Box with it inside", DeathList.found(h.get(2), "diamond"));
+        eq("", DeathList.found(h.get(1), "creeper"));
+        eq("2 of 4 deaths", DeathList.count(2, h));
+        eq("None of your 4 saved deaths match \"x\".", DeathList.findTitle(0, h, " x "));
+    }
+
+    public static void testListSort() {
+        List<Recap> h = four();
+        eq("[3, 2, 1, 0]", DeathList.rows(h, "", false, DeathList.Sort.OLDEST).toString());
+        eq("[1, 0, 3, 2]", DeathList.rows(h, "", false, DeathList.Sort.ITEMS).toString());
+        eq("[3, 0, 1, 2]", DeathList.rows(h, "", false, DeathList.Sort.HITS).toString());
+        eq("[0, 2, 1, 3]", DeathList.rows(h, "", false, DeathList.Sort.KILLER).toString());
+        DeathList.Sort s = DeathList.Sort.NEWEST;
+        for (int i = 0; i < DeathList.Sort.values().length; i++) s = s.next();
+        eq(DeathList.Sort.NEWEST, s);
+        eq("Iron Golem, 1 min ago", DeathList.title(h.get(2), 63_000));
+        eq("2 hits, 65 items lost", DeathList.info(h.get(2)));
+        eq("1 hit", DeathList.info(h.get(1)));
+        yes(DeathList.tooltip(h.get(2), "diamond", true).toString().contains("with it inside"), "tooltip says what was found");
+        yes(DeathList.chatLine(h.get(0), 4, "diamond", 5000, true).endsWith("Dropped Diamond Pickaxe."), "chat line");
+    }
+
+    public static void testPins() throws Exception {
+        HitLog log = new HitLog(10_000);
+        log.setHistorySize(2);
+        UUID id = UUID.randomUUID();
+        eq("No deaths saved yet.", DeathList.pin(log, id, "", true).text);
+        log.restore(id, new ArrayList<Recap>(four().subList(0, 2)));
+        DeathList.Result a = DeathList.pin(log, id, "@1000", true);
+        yes(a.changed != null && a.text.startsWith("Pinned: Zombie, "), a.text);
+        yes(DeathList.pin(log, id, "2", true).text.startsWith("Already pinned"), "twice");
+        yes(DeathList.pin(log, id, "3", true).changed == null && DeathList.pin(log, id, "x", true).changed == null && DeathList.pin(log, id, "@7", true).changed == null, "no such death");
+        for (int i = 0; i < 4; i++) log.onDeath(id, "Steve", "m" + i, 5000 + i, hit(5000 + i, "Lava", 5, 5));
+        List<Recap> h = log.history(id);
+        eq(3, h.size()); // the pinned one, plus the newest two
+        eq(1000L, h.get(0).timeMs);
+        eq("[2]", DeathList.rows(h, "", true, DeathList.Sort.NEWEST).toString());
+        eq("3 deaths, 1 pinned", DeathList.count(3, h));
+        // saved and loaded again
+        List<Recap> back = RecapStore.decodeAll(RecapStore.encodeAll(h));
+        yes(back.get(0).pinned && !back.get(1).pinned, "pins are saved");
+        // unpinned: goes with the next death
+        yes(DeathList.pin(log, id, "3", false).changed != null && log.history(id).size() == 3, "unpin");
+        yes(DeathList.pin(log, id, "", false).text.startsWith("That one isn't pinned"), "unpin twice");
+        log.onDeath(id, "Steve", "m", 6000, hit(6000, "Lava", 5, 5));
+        eq(2, log.history(id).size());
+        // no more than 10
+        log.setHistorySize(50);
+        for (int i = 0; i < 12; i++) log.onDeath(id, "Steve", "m", 7000 + i, hit(7000 + i, "Lava", 5, 5));
+        for (int i = 1; i <= 10; i++) yes(DeathList.pin(log, id, "" + i, true).changed != null, "pin " + i);
+        yes(DeathList.pin(log, id, "11", true).text.startsWith("You can pin 10"), "the 11th");
+    }
+
+    public static void testListPackets() {
+        Recap r = death(1000, "Zombie", 1);
+        r.pinned = true;
+        String s = RecapCodec.encodeList(r);
+        yes(RecapCodec.isList(s) && RecapCodec.knowsList(s) && RecapCodec.decode(s).pinned, "list packet");
+        eq(Boolean.FALSE, RecapCodec.isDeath(s));
+        yes(!RecapCodec.isList(RecapCodec.encodeReplay(r)) && RecapCodec.knowsList(RecapCodec.encodeReplay(r)), "replay packet");
+        String old = "DB1\nSteve\tx\t1000\t10000\tR\n"; // from before 1.12.0
+        yes(!RecapCodec.isList(old) && !RecapCodec.knowsList(old) && !RecapCodec.decode(old).pinned && !RecapCodec.knowsList(null), "old packet");
+    }
+
+    public static void testHealedAndHitInOneMoment() {
+        HitLog log = new HitLog(10_000);
+        UUID id = UUID.randomUUID();
+        log.sample(id, 1000, 20, 0, 20);
+        log.add(id, new Hit(2000, "Lava", "", Hit.Kind.ENVIRONMENT, "lava", 8, 0, 0, 0, 0, 0, 8, 12, false));
+        log.sample(id, 3000, 16, 0, 20); // healed, and the last hit comes in the same millisecond
+        log.add(id, new Hit(3000, "Fall", "", Hit.Kind.ENVIRONMENT, "fall", 40, 0, 0, 0, 0, 0, 16, 0, false));
+        near(4, HealthLine.healed(log.onDeath(id, "Steve", "x", 3000, null).health));
     }
 }

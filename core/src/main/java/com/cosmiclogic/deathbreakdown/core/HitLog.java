@@ -39,9 +39,9 @@ public final class HitLog {
     public HitLog(long windowMs) { this.windowMs = windowMs; }
 
     public void setHistorySize(int n) {
-        historySize = Math.max(1, Math.min(20, n));
+        historySize = Math.max(1, Math.min(DeathList.MAX_KEPT, n));
         synchronized (this) {
-            for (Deque<Recap> d : history.values()) while (d.size() > historySize) d.removeFirst();
+            for (Deque<Recap> d : history.values()) DeathList.trim(d, historySize);
         }
     }
     public int historySize() { return historySize; }
@@ -166,7 +166,7 @@ public final class HitLog {
         Deque<Recap> h = history.get(player);
         if (h == null) { h = new ArrayDeque<Recap>(); history.put(player, h); }
         h.addLast(r);
-        while (h.size() > historySize) h.removeFirst();
+        DeathList.trim(h, historySize);
         return r;
     }
 
@@ -188,7 +188,7 @@ public final class HitLog {
         Deque<Recap> now = history.get(player);
         Deque<Recap> merged = new ArrayDeque<Recap>(saved);
         if (now != null) for (Recap r : now) if (!contains(merged, r)) merged.addLast(r);
-        while (merged.size() > historySize) merged.removeFirst();
+        DeathList.trim(merged, historySize);
         history.put(player, merged);
     }
 

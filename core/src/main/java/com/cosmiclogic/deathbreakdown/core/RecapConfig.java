@@ -37,7 +37,7 @@ public final class RecapConfig {
     public boolean chatSummary = true;    // one-line summary in chat after death
     // Added in 1.1.0 (old files get these defaults written in)
     public boolean showTip = true;        // one short tip under the summary ("Fire Protection IV would have stopped 5.2❤ more.")
-    public int historySize = 5;           // recaps kept per player (1-20), browse with < > in the screen
+    public int historySize = 10;          // recaps kept per player (1-50), pinned ones not counted
     public boolean saveHistory = true;    // keep them in the world folder so they survive restarts
     // Added in 1.2.0 ("make it yours"). Every default keeps the 1.1.0 look and behavior.
     public int updateTicks = 5;

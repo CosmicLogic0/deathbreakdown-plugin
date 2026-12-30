@@ -1,6 +1,7 @@
 package com.cosmiclogic.deathbreakdown.paper;
 
 import com.cosmiclogic.deathbreakdown.core.DeathFilter;
+import com.cosmiclogic.deathbreakdown.core.DeathList;
 import com.cosmiclogic.deathbreakdown.core.DeathStats;
 import com.cosmiclogic.deathbreakdown.core.Hit;
 import com.cosmiclogic.deathbreakdown.core.HitLog;
@@ -146,7 +147,7 @@ public final class DeathBreakdownPlugin extends JavaPlugin implements Listener {
         v.shareDeaths = c.getBoolean("share.enabled", true);
         v.shareItems = c.getBoolean("share.items", false);
         v.shareSeconds = range(c, "share.wait-seconds", 30, 0, 300);
-        v.historySize = range(c, "history-size", 5, 1, 20);
+        v.historySize = range(c, "history-size", 5, 1, DeathList.MAX_KEPT);
         v.saveHistory = c.getBoolean("save-history", true);
         // 1.2.0: what players start with for the new settings, and the limits on what they can pick.
         PlayerSettings.readDefaults(c.getConfigurationSection("player-defaults"), v, problems);
@@ -397,6 +398,16 @@ public final class DeathBreakdownPlugin extends JavaPlugin implements Listener {
         if (history.isEmpty()) { LogicText.send(p, prefix(p), "&7No death recap yet. It appears here after you die (/" + label + " help)."); return true; }
         Recap r = history.get(history.size() - 1);
         if (sub.equals("history")) { RecapChat.sendHistory(p, history, view, join(args, args.length)); return true; }
+        if (sub.equals("find") || sub.equals("pins")) { // 1.12.0
+            RecapChat.sendFound(p, history, view, sub.equals("pins") ? "" : join(args, args.length), sub.equals("pins"));
+            return true;
+        }
+        if (sub.equals("pin") || sub.equals("unpin")) {
+            DeathList.Result pin = DeathList.pin(hits, p.getUniqueId(), join(args, args.length), sub.equals("pin"));
+            LogicText.send(p, prefix(p), (pin.changed == null ? "&7" : "&a") + RecapChat.safe(pin.text));
+            if (pin.changed != null) saveHistory(p.getUniqueId());
+            return true;
+        }
         if (sub.equals("show") || sub.equals("items") || sub.equals("health") || sub.equals("effects")) {
             int n = 1;
             try { n = Integer.parseInt(args.length > 1 ? args[1] : "1"); } catch (NumberFormatException ignored) {}
@@ -474,7 +485,7 @@ public final class DeathBreakdownPlugin extends JavaPlugin implements Listener {
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         List<String> all = new ArrayList<String>();
         if (args.length == 1) {
-            java.util.Collections.addAll(all, "help", "history", "show", "items", "health", "effects", "now", "close", "stats", "shared", "chat", "book", "copy");
+            java.util.Collections.addAll(all, "help", "history", "find", "pin", "unpin", "pins", "show", "items", "health", "effects", "now", "close", "stats", "shared", "chat", "book", "copy");
             if (view.shareDeaths && sender.hasPermission("deathbreakdown.share")) all.add("share");
             if (sender.hasPermission("deathbreakdown.settings")) all.add("settings");
             if (sender.hasPermission("deathbreakdown.others")) all.add("player");
@@ -513,6 +524,8 @@ public final class DeathBreakdownPlugin extends JavaPlugin implements Listener {
         LogicText.send(s, " &b" + c + " chat &7- the one-line summary again, with [details] on hover");
         LogicText.send(s, " &b" + c + " history &7- your last " + view.historySize + " deaths, click one to open it");
         LogicText.send(s, " &b" + c + " history <cause> &7- only those deaths, like " + c + " history creeper");
+        LogicText.send(s, " &b" + c + " find <words> &7- deaths by killer, weapon or something you dropped, like " + c + " find diamond");
+        LogicText.send(s, " &b" + c + " pin &7- keep your last death when newer ones push the others out (add a number for an older one; " + c + " unpin, " + c + " pins)");
         LogicText.send(s, " &b" + c + " show <number> &7- open one from the history (1 = newest)");
         LogicText.send(s, " &b" + c + " items &7- everything you dropped when you died (add a number for an older death)");
         LogicText.send(s, " &b" + c + " health &7- how your health went up and down before you died (add a number for an older death)");

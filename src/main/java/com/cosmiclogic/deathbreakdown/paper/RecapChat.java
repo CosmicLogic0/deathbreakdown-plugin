@@ -6,6 +6,7 @@ import com.cosmiclogic.deathbreakdown.core.Fight;
 import com.cosmiclogic.deathbreakdown.core.HealthLine;
 import com.cosmiclogic.deathbreakdown.core.Hit;
 import com.cosmiclogic.deathbreakdown.core.DeathFilter;
+import com.cosmiclogic.deathbreakdown.core.DeathList;
 import com.cosmiclogic.deathbreakdown.core.Palette;
 import com.cosmiclogic.deathbreakdown.core.Recap;
 import com.cosmiclogic.deathbreakdown.core.RecapConfig;
@@ -248,23 +249,45 @@ final class RecapChat {
 
     /** "/db history": one clickable line per saved death, newest first; only the ones by {@code cause} unless it's "". */
     static void sendHistory(Player p, List<Recap> history, RecapConfig v, String cause) {
-        long now = System.currentTimeMillis();
         List<Integer> shown = DeathFilter.newestFirst(history, cause);
         // "&" in the typed cause would turn into a color code
         String title = DeathFilter.title(shown.size(), history.size(), cause.replace("&", "").replace("\u00a7", ""));
         LogicText.send(p, prefix(v), k(v, Palette.Slot.SUMMARY, "&f") + title + (shown.isEmpty() ? "." : " " + k(v, Palette.Slot.INFO, "&7") + "(click to open):"));
-        for (int i : shown) {
+        lines(p, history, v, shown, "");
+    }
+
+    /** "/db find diamond" and "/db pins" (1.12.0). */
+    static void sendFound(Player p, List<Recap> history, RecapConfig v, String words, boolean pinned) {
+        List<Integer> shown = DeathList.rows(history, words, pinned, DeathList.Sort.NEWEST);
+        String title = shown.isEmpty() ? pinned ? DeathList.NO_PINS : DeathList.findTitle(0, history, words.replace("&", "").replace("\u00a7", ""))
+                : pinned ? "Your pinned deaths (click to open):" : DeathList.findTitle(shown.size(), history, "");
+        LogicText.send(p, prefix(v), k(v, shown.isEmpty() ? Palette.Slot.INFO : Palette.Slot.SUMMARY, shown.isEmpty() ? "&7" : "&f") + title);
+        lines(p, history, v, shown, words);
+    }
+
+    /** One line in the lists, with [pin] or [unpin] at the end. */
+    static BaseComponent[] historyLine(Recap r, int number, String query, RecapConfig v) {
+        String line = DeathList.chatLine(r, number, query, System.currentTimeMillis(), v.hearts);
+        TextComponent open = new TextComponent(TextComponent.fromLegacyText(LogicText.color(k(v, Palette.Slot.SUMMARY, "&f") + safe(line))));
+        open.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/deathbreakdown show " + number));
+        open.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, TextComponent.fromLegacyText(LogicText.color("&7Open this recap"))));
+        TextComponent pin = new TextComponent(TextComponent.fromLegacyText(LogicText.color(" " + k(v, Palette.Slot.MUTED, "&8") + (r.pinned ? "[unpin]" : "[pin]"))));
+        pin.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/deathbreakdown " + (r.pinned ? "unpin" : "pin") + " @" + r.timeMs));
+        pin.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, TextComponent.fromLegacyText(LogicText.color(
+                r.pinned ? "&7Newer deaths may push it out again" : "&7Keep it when newer deaths push the others out"))));
+        return new BaseComponent[]{open, pin};
+    }
+
+    private static void lines(Player p, List<Recap> history, RecapConfig v, List<Integer> shown, String query) {
+        for (int i : shown.subList(0, Math.min(DeathList.MAX_LINES, shown.size()))) {
             Recap r = history.get(history.size() - 1 - i);
-            String line = k(v, Palette.Slot.INFO, "&7") + (i + 1) + ". " + RecapText.ago(r.timeMs, now) + ": " + k(v, Palette.Slot.SUMMARY, "&f") + RecapText.summary(r, v.hearts);
             try {
-                TextComponent c = new TextComponent(TextComponent.fromLegacyText(LogicText.color(line)));
-                c.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/deathbreakdown show " + (i + 1)));
-                c.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, TextComponent.fromLegacyText(LogicText.color("&7Open this recap"))));
-                p.spigot().sendMessage(c);
+                p.spigot().sendMessage(historyLine(r, i + 1, query, v));
             } catch (Throwable t) {
-                LogicText.send(p, line + " &8(/db show " + (i + 1) + ")");
+                LogicText.send(p, k(v, Palette.Slot.SUMMARY, "&f") + safe(DeathList.chatLine(r, i + 1, query, System.currentTimeMillis(), v.hearts)) + " &8(/db show " + (i + 1) + ")");
             }
         }
+        if (!DeathList.more(shown.size()).isEmpty()) LogicText.send(p, " &7" + DeathList.more(shown.size()));
     }
 
     static BaseComponent[] build(Recap r, RecapConfig v) {

@@ -47,7 +47,8 @@ share:
   # how long a player has to wait before sharing another death, in seconds (0-300)
   wait-seconds: 30
 
-# How many of each player's last deaths to keep (1-20). /db history lists them. (added in 1.1.0)
+# How many of each player's last deaths to keep (1-50). /db history lists them. (added in 1.1.0)
+# On top of that a player can pin 10 deaths with /db pin. (added in 1.12.0)
 history-size: 5
 
 # Keep them in plugins/DeathBreakdown/history so they survive leaving and restarts (added in 1.1.0)

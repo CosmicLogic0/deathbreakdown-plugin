@@ -262,6 +262,24 @@ final class SelfTest {
             java.util.List<String> tab = cmd.tabComplete(org.bukkit.Bukkit.getConsoleSender(), "db", new String[]{"h"});
             check(tab.contains("help") && tab.contains("history") && !tab.contains("stats"), "tab complete: " + tab);
             report.append("filter ok; ");
+            // 1.12.0: a pinned death survives the ones after it, in the file too, and can be found by what was dropped
+            HitLog pins = new HitLog(10_000);
+            pins.setHistorySize(1);
+            pins.onDeath(tmp, "Tester", "lost it all", now - 60_000, new Hit(now - 60_000, "Lava", "", Hit.Kind.ENVIRONMENT, "lava", 20, 0, 0, 0, 0, 0, 20, 0, true), null,
+                    java.util.Collections.singletonList(PaperGear.drop(new org.bukkit.inventory.ItemStack(org.bukkit.Material.DIAMOND, 5), false)));
+            com.cosmiclogic.deathbreakdown.core.DeathList.Result pinned = com.cosmiclogic.deathbreakdown.core.DeathList.pin(pins, tmp, "", true);
+            check(pinned.text.startsWith("Pinned: Lava, 1 min ago"), "pin = " + pinned.text);
+            for (int i = 0; i < 3; i++) pins.onDeath(tmp, "Tester", "x", now + i, new Hit(now, "Creeper", "", Hit.Kind.MOB, "mob", 20, 0, 0, 0, 0, 0, 20, 0, true));
+            check(com.cosmiclogic.deathbreakdown.core.RecapStore.save(dir, tmp, pins.history(tmp)), "pins saved");
+            java.util.List<Recap> kept = com.cosmiclogic.deathbreakdown.core.RecapStore.load(dir, tmp);
+            check(kept.size() == 2 && kept.get(0).pinned && com.cosmiclogic.deathbreakdown.core.DeathList.rows(kept, "diamond", true,
+                    com.cosmiclogic.deathbreakdown.core.DeathList.Sort.NEWEST).size() == 1, "pinned death kept: " + kept.size());
+            check(com.cosmiclogic.deathbreakdown.core.RecapStore.fileFor(dir, tmp).delete() && dir.delete(), "pin files removed");
+            net.md_5.bungee.api.chat.BaseComponent[] row = RecapChat.historyLine(kept.get(0), 2, "diamond", plugin.view);
+            String text = net.md_5.bungee.api.chat.TextComponent.toPlainText(row);
+            check(text.startsWith("2. \u2605 1 min ago: Killed by Lava") && text.contains("Dropped 5x Diamond.") && text.endsWith(" [unpin]")
+                    && ("/deathbreakdown unpin @" + (now - 60_000)).equals(row[1].getClickEvent().getValue()), "line in the list: " + text);
+            report.append("pins ok; ");
 
             org.bukkit.configuration.file.YamlConfiguration bad = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(
                     new java.io.StringReader("window-seconds: banana\nhearts: maybe\nhistory-size: 999\n"));
@@ -271,7 +289,7 @@ final class SelfTest {
             check(bad.getInt("window-seconds", 10) == 10, "bad number falls back to 10");
             check(bad.getBoolean("hearts", true), "bad true/false falls back");
             java.util.List<String> saved = new java.util.ArrayList<String>(plugin.problems);
-            check(plugin.range(bad, "history-size", 5, 1, 20) == 20, "history-size clamped to 20");
+            check(plugin.range(bad, "history-size", 5, 1, com.cosmiclogic.deathbreakdown.core.DeathList.MAX_KEPT) == 50, "history-size clamped to 50");
             plugin.problems.clear();
             plugin.problems.addAll(saved);
             check(DeathBreakdownPlugin.atLeast("0.2.0", "0.2.0") && DeathBreakdownPlugin.atLeast("0.10.1", "0.2.0")

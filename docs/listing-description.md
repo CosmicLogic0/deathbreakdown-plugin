@@ -32,7 +32,7 @@ Every hit shows how much **armor** stopped and how much **enchantments** stopped
 `/deathbreakdown` (or `/db`) reopens your last recap anytime.
 
 ### 📜 Your last few deaths *(new in 1.1.0)*
-Each player's **last 5 deaths** are kept, even after they leave or the server restarts (`plugins/DeathBreakdown/history`). `/db history` lists them; click one to open it. Filter them by what killed you: `/db history creeper`.
+Each player's **last 5 deaths** are kept, even after they leave or the server restarts (`plugins/DeathBreakdown/history`). `/db history` lists them; click one to open it. Filter them by what killed you: `/db history creeper`. `/db find diamond` finds the death where someone lost their diamonds, or a killer or weapon. `/db pin` keeps a death when newer ones push the others out (up to 10 each), and `/db pins` lists them. You can keep up to 50 per player (`history-size`).
 
 ### 🎒 What you had on *(new in 1.3.0)*
 The armor they wore and what they held, with enchantments and durability, in the hover, the book and the copied text.
@@ -86,6 +86,8 @@ Settings live in `plugins/DeathBreakdown/config.yml`: the time window, hearts or
 | `/db history` | Your last deaths, click one to open it |
 | `/db show <number>` | Open one from the history (1 = newest) |
 | `/db history <cause>` | Only deaths by that cause, like `creeper`, `lava` or `players` |
+| `/db find <words>` | Deaths by killer, weapon or something you dropped, like `diamond` |
+| `/db pin`, `/db unpin`, `/db pins` | Keep a death when newer ones push the others out, stop keeping it, list the kept ones |
 | `/db items` | Everything you dropped (add a number for an older death) |
 | `/db health` | How your health went up and down before you died |
 | `/db effects` | The potion effects you had, and the ones that had just run out |

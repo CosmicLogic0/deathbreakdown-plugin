@@ -16,6 +16,8 @@ import java.util.Locale;
  * Since 1.7.0 an 8th field holds the items that were lost (see {@link Drop}), and a 9th the experience level.
  * Since 1.8.0 a 10th field holds the health line (see {@link HealthLine}), since 1.9.0 an 11th the potion effects.
  * Since 1.11.0 a 12th field says "O" for someone else's death; older readers show it like one of the player's own.
+ * Since 1.12.0 a 13th field is always there ("P" = pinned, "-" = not): it also tells the client that this server knows
+ * "/deathbreakdown list", which sends every saved death with the flag "L" (for the list, don't open it).
  */
 public final class RecapCodec {
     private RecapCodec() {}
@@ -30,24 +32,33 @@ public final class RecapCodec {
     /** A recap asked for again (/deathbreakdown, history): the client just opens it. */
     public static String encodeReplay(Recap r) { return encode(r, "R"); }
 
+    /** One of all the saved deaths, for the list screen (1.12.0). */
+    public static String encodeList(Recap r) { return encode(r, "L"); }
+
+    /** True for a recap that belongs in the list and shouldn't open. */
+    public static boolean isList(String s) { return "L".equals(flag(s)); }
+
+    /** True if the server that sent this has "/deathbreakdown list" (1.12.0 or newer). */
+    public static boolean knowsList(String s) { return field(s, 12) != null; }
+
     /** 1.0.0 format (no flag). */
     public static String encode(Recap r) { return encode(r, null); }
 
     /** true = fresh death, false = replay, null = unknown (sent by Death Breakdown 1.0.0). */
     public static Boolean isDeath(String s) {
-        try {
-            if (s == null) return null;
-            int a = s.indexOf('\n');
-            int b = s.indexOf('\n', a + 1);
-            if (a < 0) return null;
-            String[] top = s.substring(a + 1, b < 0 ? s.length() : b).split("\t", -1);
-            if (top.length < 5) return null;
-            if ("D".equals(top[4])) return Boolean.TRUE;
-            if ("R".equals(top[4])) return Boolean.FALSE;
-            return null;
-        } catch (RuntimeException e) {
-            return null;
-        }
+        String f = flag(s);
+        return "D".equals(f) ? Boolean.TRUE : "R".equals(f) || "L".equals(f) ? Boolean.FALSE : null;
+    }
+
+    private static String flag(String s) { return field(s, 4); }
+
+    /** Field {@code n} of the recap line, or null. */
+    private static String field(String s, int n) {
+        int a = s == null ? -1 : s.indexOf('\n');
+        if (a < 0) return null;
+        int b = s.indexOf('\n', a + 1);
+        String[] top = s.substring(a + 1, b < 0 ? s.length() : b).split("\t", -1);
+        return top.length > n ? top[n] : null;
     }
 
     static String encode(Recap r, String flag) {
@@ -57,13 +68,14 @@ public final class RecapCodec {
             b.append(HEADER).append('\n');
             b.append(esc(r.victim)).append('\t').append(esc(r.deathMessage)).append('\t').append(r.timeMs).append('\t').append(r.windowMs);
             if (flag != null) b.append('\t').append(flag);
-            boolean drops = flag != null && (!r.drops.isEmpty() || r.level > 0 || !r.health.isEmpty() || !r.effects.isEmpty() || r.foreign);
-            if (flag != null && (!r.gear.isEmpty() || r.deathNumber > 0 || drops)) b.append('\t').append(esc(Gear.encode(r.gear)));
-            if (flag != null && (r.deathNumber > 0 || drops)) b.append('\t').append(r.deathNumber).append(',').append(r.sessionDeaths).append(',').append(r.killerDeaths);
-            if (drops) b.append('\t').append(esc(Drop.encode(r.drops))).append('\t').append(r.level);
-            if (flag != null && (!r.health.isEmpty() || !r.effects.isEmpty() || r.foreign)) b.append('\t').append(HealthLine.encode(r.health, r.timeMs));
-            if (flag != null && (!r.effects.isEmpty() || r.foreign)) b.append('\t').append(esc(Effects.encode(r.effects)));
-            if (flag != null && r.foreign) b.append("\tO");
+            if (flag != null) {
+                b.append('\t').append(esc(Gear.encode(r.gear)));
+                b.append('\t').append(r.deathNumber).append(',').append(r.sessionDeaths).append(',').append(r.killerDeaths);
+                b.append('\t').append(esc(Drop.encode(r.drops))).append('\t').append(r.level);
+                b.append('\t').append(HealthLine.encode(r.health, r.timeMs));
+                b.append('\t').append(esc(Effects.encode(r.effects)));
+                b.append(r.foreign ? "\tO" : "\t").append(r.pinned ? "\tP" : "\t-");
+            }
             b.append('\n');
             for (Hit h : hits) {
                 b.append(h.timeMs).append('\t').append(esc(h.source)).append('\t').append(esc(h.weapon)).append('\t')
@@ -104,6 +116,7 @@ public final class RecapCodec {
             if (top.length > 9) r.health = HealthLine.decode(top[9], r.timeMs);
             if (top.length > 10) r.effects = Effects.decode(un(top[10]));
             r.foreign = top.length > 11 && "O".equals(top[11]);
+            r.pinned = top.length > 12 && "P".equals(top[12]);
             return r;
         } catch (RuntimeException e) {
             return null;
