@@ -2,6 +2,8 @@
 
 **See exactly what killed you, on a vanilla client.**
 
+**Forge · NeoForge · Fabric · Paper plugin**
+
 > ⚠️ **Requires [LogicLib Plugin](https://www.curseforge.com/minecraft/bukkit-plugins/logiclib-plugin) 0.2.0 or newer.** Put it in your `plugins` folder too.
 
 Your players die and all they get is "slain by Skeleton". This is the **server plugin version** of [Death Breakdown](https://www.curseforge.com/minecraft/mc-mods/death-breakdown): every death comes with a recap of the last 10 seconds, and **nobody has to install a mod**.
@@ -30,16 +32,34 @@ Every hit shows how much **armor** stopped and how much **enchantments** stopped
 `/deathbreakdown` (or `/db`) reopens your last recap anytime.
 
 ### 📜 Your last few deaths *(new in 1.1.0)*
-Each player's **last 5 deaths** are kept, even after they leave or the server restarts (`plugins/DeathBreakdown/history`). `/db history` lists them; click one to open it.
+Each player's **last 5 deaths** are kept, even after they leave or the server restarts (`plugins/DeathBreakdown/history`). `/db history` lists them; click one to open it. Filter them by what killed you: `/db history creeper`.
 
-### 💡 A tip for every death *(new in 1.1.0)*
-One short line in the hover and the book, like *"Lava did 80% of the damage."*
+### 🎒 What you had on *(new in 1.3.0)*
+The armor they wore and what they held, with enchantments and durability, in the hover, the book and the copied text.
+
+### 📊 Your death stats *(new in 1.4.0)*
+*"Death number 12, 3 since you joined. Zombie killed you 5 times."* `/db stats` shows a player's totals and top 5 killers.
+
+### 💡 What would have helped *(new in 1.6.0)*
+In the hover and the book. It works out which protection would have made the biggest difference: *"Fire Protection IV would have stopped 4.8❤ more."* If nothing would have, you get one line that sums it up instead: *"Lava did 80% of the damage."*
 
 ### 📋 Copy it *(new in 1.1.0)*
 Click **[copy]** (or `/db copy`) to put the recap on your clipboard as text, for Discord or a bug report. Copy links need Minecraft 1.15+; on older servers `/db copy` prints the text instead.
 
 ### 👮 For staff *(new in 1.1.0)*
 `/db player <name>` shows another player's last recap (permission `deathbreakdown.others`, ops by default).
+
+### 🎨 Every player makes it theirs *(new in 1.2.0)*
+`/db settings` opens a clickable menu in chat with pages for **General**, **Colors**, **Death marker**, **Action bar** and **Sound**, plus **[Preview]** and **[Reset to defaults]**. Each player's choices are saved just for them.
+- **Colors:** presets (default, **colorblind**, high contrast, soft, mono) or a hex code like `#FF8800` for each color (servers before 1.16 use the closest chat color).
+- **Death marker:** particles or a beam at the spot where they died, seen only by them. Particle type, size, spacing, how long and how far.
+- **Action bar:** what killed them, how far the spot is and which way, and how long ago.
+- **Sound** when the recap book opens, with a volume.
+
+Everything new is **off by default**, and the default look is the same as before.
+
+### 🛠️ You set the limits *(new in 1.2.0)*
+In `config.yml`, `player-defaults` sets what players start with and `player-settings` sets what they may pick: turn the marker, the beam, the action bar or sounds off, or cap the marker time, range, update speed and particle size. Set `enabled: false` and everyone uses your defaults.
 
 ### 💾 It remembers
 Settings live in `plugins/DeathBreakdown/config.yml`: the time window, hearts or health points, chat on death, opening the book on respawn, which columns show, the tip line and how many deaths to keep. `/db reload` applies changes and tells you about any value it couldn't read. If config.yml has a typo that breaks the file, it's kept as `config.yml.broken-<date>` (never thrown away) and the plugin runs on the defaults.
@@ -50,7 +70,10 @@ Settings live in `plugins/DeathBreakdown/config.yml`: the time window, hearts or
 | `/db chat` | The chat summary again, with [details] |
 | `/db history` | Your last deaths, click one to open it |
 | `/db show <number>` | Open one from the history (1 = newest) |
+| `/db history <cause>` | Only deaths by that cause, like `creeper`, `lava` or `players` |
+| `/db stats` | Your total deaths and top killers |
 | `/db copy` | Copy your last recap as text |
+| `/db settings` | Your own colors, death marker, action bar and sound (`deathbreakdown.settings`, everyone) |
 | `/db help` | All of this, in game |
 | `/db player <name>` | Another player's last recap (`deathbreakdown.others`) |
 | `/db reload` | Reload config.yml (`deathbreakdown.reload`) |
