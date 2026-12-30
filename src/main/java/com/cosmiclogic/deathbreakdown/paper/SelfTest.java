@@ -280,6 +280,19 @@ final class SelfTest {
             check(text.startsWith("2. \u2605 1 min ago: Killed by Lava") && text.contains("Dropped 5x Diamond.") && text.endsWith(" [unpin]")
                     && ("/deathbreakdown unpin @" + (now - 60_000)).equals(row[1].getClickEvent().getValue()), "line in the list: " + text);
             report.append("pins ok; ");
+            // 1.13.0: kinds, days, time alive and records: counted, saved, and a chart in chat
+            com.cosmiclogic.deathbreakdown.core.DeathStats ns = new com.cosmiclogic.deathbreakdown.core.DeathStats();
+            ns.join(tmp, null, null);
+            for (int t = 100; t <= 72_100; t += 2) ns.alive(tmp, t);
+            ns.onDeath(tmp, r);
+            check(com.cosmiclogic.deathbreakdown.core.DeathStats.save(dir, tmp, ns.snapshot(tmp)), "numbers saved");
+            ns.join(tmp, dir, null);
+            String numbers = ns.of(tmp).facts(true).toString();
+            check(numbers.contains("Your longest life: 1 h.") && numbers.contains("Biggest hit: 10\u2764 by Zombie."), "numbers loaded back: " + numbers);
+            String bar = org.bukkit.ChatColor.stripColor(com.cosmiclogic.logiclib.paper.LogicText.color(RecapChat.chartLine(ns.of(tmp).chart(com.cosmiclogic.deathbreakdown.core.DeathNumbers.View.KINDS, now).get(0), plugin.view)));
+            check(bar.equals("\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588 Mobs: 1 (100%)"), "chart line: " + bar);
+            check(com.cosmiclogic.deathbreakdown.core.DeathStats.fileFor(dir, tmp).delete() && dir.delete(), "numbers file removed");
+            report.append("numbers ok; ");
 
             org.bukkit.configuration.file.YamlConfiguration bad = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(
                     new java.io.StringReader("window-seconds: banana\nhearts: maybe\nhistory-size: 999\n"));

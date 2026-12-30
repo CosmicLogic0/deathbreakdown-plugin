@@ -41,6 +41,9 @@ public final class RecapCodec {
     /** True if the server that sent this has "/deathbreakdown list" (1.12.0 or newer). */
     public static boolean knowsList(String s) { return field(s, 12) != null; }
 
+    /** True if that server also has "/deathbreakdown charts" (1.13.0 or newer): it says so with an "S" in a 14th field. */
+    public static boolean knowsCharts(String s) { return "S".equals(field(s, 13)); }
+
     /** 1.0.0 format (no flag). */
     public static String encode(Recap r) { return encode(r, null); }
 
@@ -74,7 +77,7 @@ public final class RecapCodec {
                 b.append('\t').append(esc(Drop.encode(r.drops))).append('\t').append(r.level);
                 b.append('\t').append(HealthLine.encode(r.health, r.timeMs));
                 b.append('\t').append(esc(Effects.encode(r.effects)));
-                b.append(r.foreign ? "\tO" : "\t").append(r.pinned ? "\tP" : "\t-");
+                b.append(r.foreign ? "\tO" : "\t").append(r.pinned ? "\tP" : "\t-").append("\tS");
             }
             b.append('\n');
             for (Hit h : hits) {

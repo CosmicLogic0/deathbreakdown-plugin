@@ -176,6 +176,11 @@ final class RecapChat {
         return " " + color + safe(e.text()) + (e.help().isEmpty() ? "" : "  " + k(v, Palette.Slot.INFO, "&7") + e.help());
     }
 
+    /** One bar of "/db stats kinds" (1.13.0). */
+    static String chartLine(com.cosmiclogic.deathbreakdown.core.DeathNumbers.Bar b, RecapConfig v) {
+        return k(v, Palette.Slot.DAMAGE, "&c") + b.blocks() + (b.count == 0 ? k(v, Palette.Slot.MUTED, "&8") : k(v, Palette.Slot.SUMMARY, "&f")) + safe(b.text());
+    }
+
     static String healthRow(HealthLine.Row row, RecapConfig v) {
         return " " + k(v, Palette.Slot.DAMAGE, "&c") + row.bar() + "&8" + row.empty() + " " + k(v, Palette.Slot.TIME, "&7") + row.time + "  "
                 + k(v, Palette.Slot.SUMMARY, "&f") + row.amount(v.hearts) + (row.events.isEmpty() ? "" : "  " + k(v, Palette.Slot.TIP, "&e") + safe(row.events));

@@ -46,6 +46,9 @@ The armor they wore and what they held, with enchantments and durability, in the
 ### 📣 Showing a death to others
 `/db share` shows a player's death to everyone: one line in chat, and a click opens the whole recap. `/db share Steve` shows it only to Steve. It never says where they died, and what they dropped is left out, so nobody runs for the loot. You can turn it off or change the wait between two shares in config.yml, and `deathbreakdown.share` says who may do it.
 
+### 📊 Statistics
+`/db stats` says how long a player has been alive, their longest life, how often they die on average, the biggest hit they ever took and the most items they lost at once. `/db stats killers`, `/db stats kinds` and `/db stats days` draw charts right in chat.
+
 ### 😮‍💨 While they're still alive
 `/db now` looks at a player's last seconds before it's too late: what hit them and how often, what their gear stopped, and *"At this pace you have about 6 seconds left."* After a fight that left them with almost no health, one line tells them what nearly got them: *"Close call! 1.5❤ left after Creeper."* Hovering it shows the whole fight, and so does `/db close`. `/db stats` counts close calls. Players can turn the message off for themselves, and you can for everyone (`close-calls` in config.yml).
 
@@ -95,7 +98,8 @@ Settings live in `plugins/DeathBreakdown/config.yml`: the time window, hearts or
 | `/db close` | Your last close call again |
 | `/db share` | Show your last death to everyone (add a player's name, or a number for an older death) |
 | `/db shared` | The deaths others shared, click one to open it |
-| `/db stats` | Your total deaths, top killers and close calls |
+| `/db stats` | Your total deaths, top killers, records and close calls |
+| `/db stats killers`, `kinds` or `days` | A chart of what killed you, which kinds of death, or the last 14 days |
 | `/db copy` | Copy your last recap as text |
 | `/db settings` | Your own colors, death marker, action bar and sound (`deathbreakdown.settings`, everyone) |
 | `/db help` | All of this, in game |

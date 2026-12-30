@@ -25,6 +25,8 @@ import java.util.UUID;
 public final class DeathStats {
     private static final Charset UTF8 = Charset.forName("UTF-8");
     static final String HEADER = "DS1";
+    /** The first line of the packet with the numbers for the statistics screen (1.13.0). */
+    static final String PACKET = "DT1";
     /** Different killers remembered per player; the rarest are dropped first (they still count in the total). */
     static final int MAX_KILLERS = 100;
 
@@ -36,14 +38,17 @@ public final class DeathStats {
         float closest;
         String closestBy = "";
         final Map<String, Integer> killers = new LinkedHashMap<String, Integer>();
+        /** Kinds, days, times and records (1.13.0). */
+        final DeathNumbers more = new DeathNumbers();
 
         public int by(String killer) {
             Integer n = killers.get(killer);
             return n == null ? 0 : n;
         }
 
-        void add(Recap r) {
+        void add(Recap r, boolean live) {
             total++;
+            more.add(r, live);
             String k = killer(r);
             if (k.isEmpty()) return;
             killers.put(k, by(k) + 1);
@@ -94,8 +99,36 @@ public final class DeathStats {
                 int n = top.get(i).getValue();
                 out.add(" " + (i + 1) + ". " + top.get(i).getKey() + ": " + n + (n == 1 ? " death" : " deaths"));
             }
+            out.addAll(more.facts(hearts));
             if (close > 0) out.add(closeLine(hearts));
             return out;
+        }
+
+        /** The bars of one chart (1.13.0), empty when there is nothing to show yet. */
+        public List<DeathNumbers.Bar> chart(DeathNumbers.View v, long nowMs) {
+            return v == DeathNumbers.View.KILLERS ? DeathNumbers.bars(top(DeathNumbers.KILLERS)) : v == DeathNumbers.View.KINDS ? more.kinds() : more.days(nowMs);
+        }
+
+        /** What the screen says next to the charts. */
+        public List<String> facts(boolean hearts) {
+            List<String> out = new ArrayList<String>();
+            out.add("Total deaths: " + total + ", " + session + " since you joined.");
+            out.addAll(more.facts(hearts));
+            if (close > 0) out.add(closeLine(hearts));
+            if (!more.sinceLine().isEmpty()) out.add(more.sinceLine());
+            return out;
+        }
+
+        /** Everything for the screen, in one packet. */
+        public String encodePacket() { return PACKET + "\n" + session + "\n" + encode(); }
+
+        /** null if this isn't such a packet. */
+        public static Counts decodePacket(String s) {
+            String[] p = s == null ? new String[0] : s.split("\n", 3);
+            if (p.length < 3 || !p[0].equals(PACKET)) return null;
+            Counts c = decode(p[2]);
+            if (c != null) c.session = number(p[1]);
+            return c;
         }
 
         String encode() {
@@ -104,6 +137,7 @@ public final class DeathStats {
             if (close > 0) b.append('\t').append(close).append('\t').append(Math.round(closest * 100)).append('\t').append(closestBy);
             b.append('\n');
             for (Map.Entry<String, Integer> e : killers.entrySet()) b.append(e.getValue()).append('\t').append(e.getKey()).append('\n');
+            more.encode(b);
             return b.toString();
         }
 
@@ -114,12 +148,13 @@ public final class DeathStats {
             if (top.length < 2 || !top[0].equals(HEADER)) return null;
             Counts c = new Counts();
             int sum = 0;
-            for (int i = 1; i < lines.length && c.killers.size() < MAX_KILLERS; i++) {
+            for (int i = 1; i < lines.length; i++) {
+                if (lines[i].startsWith("+")) { c.more.decode(lines[i]); continue; }
                 int tab = lines[i].indexOf('\t');
                 if (tab <= 0) continue;
                 int n = number(lines[i].substring(0, tab));
                 String k = clean(lines[i].substring(tab + 1));
-                if (n <= 0 || k.isEmpty()) continue;
+                if (n <= 0 || k.isEmpty() || c.killers.size() >= MAX_KILLERS) continue;
                 c.killers.put(k, n);
                 sum += n;
             }
@@ -145,7 +180,7 @@ public final class DeathStats {
         return fb == null ? "" : clean(fb.source);
     }
 
-    private static String clean(String s) {
+    static String clean(String s) {
         StringBuilder b = new StringBuilder();
         for (int i = 0; s != null && i < s.length() && b.length() < 60; i++) {
             char c = s.charAt(i);
@@ -163,7 +198,9 @@ public final class DeathStats {
         Counts c = dir == null ? null : load(fileFor(dir, player));
         if (c == null) {
             c = new Counts();
-            if (saved != null) for (Recap r : saved) c.add(r);
+            if (saved != null) for (Recap r : saved) c.add(r, false);
+        } else if (c.more.empty() && saved != null) { // a file from before 1.13.0
+            for (Recap r : saved) c.more.add(r, false);
         }
         players.put(player, c);
     }
@@ -171,12 +208,15 @@ public final class DeathStats {
     /** Counts this death and writes the numbers into the recap, so it can say "Death number 12". */
     public synchronized void onDeath(UUID player, Recap r) {
         Counts c = of(player);
-        c.add(r);
+        c.add(r, true);
         c.session++;
         r.deathNumber = c.total;
         r.sessionDeaths = c.session;
         r.killerDeaths = c.by(killer(r));
     }
+
+    /** Called a few times a second while the player is alive, with the game's tick counter for them (1.13.0). */
+    public synchronized void alive(UUID player, int tick) { of(player).more.alive(tick); }
 
     /** Counts a close call (1.10.0). */
     public synchronized void onCloseCall(UUID player, Fight f) { of(player).addClose(f); }
@@ -212,7 +252,7 @@ public final class DeathStats {
     }
 
     /** Temp file first, then rename, so a crash can't leave half a file. */
-    public static boolean save(File dir, UUID player, String snapshot) {
+    public static synchronized boolean save(File dir, UUID player, String snapshot) {
         File f = fileFor(dir, player), tmp = new File(dir, player + ".stats.tmp");
         OutputStream out = null;
         try {

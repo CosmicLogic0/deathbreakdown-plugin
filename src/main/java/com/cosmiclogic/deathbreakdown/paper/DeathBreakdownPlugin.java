@@ -92,6 +92,7 @@ public final class DeathBreakdownPlugin extends JavaPlugin implements Listener {
     }
 
     private void sample(Player p, long now) {
+        stats.alive(p.getUniqueId(), p.getTicksLived());
         hits.sample(p.getUniqueId(), now, (float) p.getHealth(), gold(p), p.getFoodLevel());
         hits.effects(p.getUniqueId(), now, PaperEffects.read(p.getActivePotionEffects()));
         RecapConfig v = settings.of(p.getUniqueId());
@@ -210,6 +211,17 @@ public final class DeathBreakdownPlugin extends JavaPlugin implements Listener {
         });
     }
 
+    /** A few hundred bytes, right now: a player leaves, or the server stops (1.13.0). */
+    private void saveNumbers(UUID id) {
+        if (view.saveHistory && !DeathStats.save(historyDir(), id, stats.snapshot(id))) getLogger().warning("Couldn't save death stats to " + historyDir());
+    }
+
+    @Override
+    public void onDisable() {
+        if (settings == null) return; // never started
+        for (Player p : Bukkit.getOnlinePlayers()) saveNumbers(p.getUniqueId());
+    }
+
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onDamage(EntityDamageEvent e) {
         if (!(e.getEntity() instanceof Player)) return;
@@ -254,6 +266,7 @@ public final class DeathBreakdownPlugin extends JavaPlugin implements Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent e) {
         shares.forget(e.getPlayer().getUniqueId());
+        saveNumbers(e.getPlayer().getUniqueId()); // how long they stayed alive so far
         hits.forget(e.getPlayer().getUniqueId()); // live hits only; the history stays for /db after rejoining
         stats.forget(e.getPlayer().getUniqueId()); // saved at every death; read again when they join
         settings.forget(e.getPlayer().getUniqueId()); // read again from their file next time
@@ -388,6 +401,13 @@ public final class DeathBreakdownPlugin extends JavaPlugin implements Listener {
         }
         if (sub.equals("shared")) { shared(p, args.length > 1 ? args[1] : "", view); return true; }
         if (sub.equals("stats")) {
+            com.cosmiclogic.deathbreakdown.core.DeathNumbers.View chart = args.length > 1 ? com.cosmiclogic.deathbreakdown.core.DeathNumbers.View.of(args[1]) : null;
+            if (chart != null) { // 1.13.0: one bar a line
+                List<com.cosmiclogic.deathbreakdown.core.DeathNumbers.Bar> bars = stats.of(p.getUniqueId()).chart(chart, System.currentTimeMillis());
+                LogicText.send(p, prefix(p), bars.isEmpty() ? "&7" + chart.title + ": nothing yet." : "&f" + chart.title);
+                for (com.cosmiclogic.deathbreakdown.core.DeathNumbers.Bar b : bars) LogicText.send(p, " " + RecapChat.chartLine(b, view));
+                return true;
+            }
             LogicText.send(p, prefix(p), "&fYour deaths");
             for (String line : stats.of(p.getUniqueId()).lines(view.hearts)) {
                 LogicText.send(p, " " + PaperColors.col(view, com.cosmiclogic.deathbreakdown.core.Palette.Slot.INFO, "&7") + line.trim());
@@ -496,6 +516,8 @@ public final class DeathBreakdownPlugin extends JavaPlugin implements Listener {
             for (Player p : Bukkit.getOnlinePlayers()) all.add(p.getName());
         } else if (args.length == 2 && args[0].equalsIgnoreCase("share") && sender instanceof Player) {
             for (Player p : known((Player) sender)) if (!p.equals(sender)) all.add(p.getName());
+        } else if (args.length == 2 && args[0].equalsIgnoreCase("stats")) {
+            java.util.Collections.addAll(all, "killers", "kinds", "days");
         } else if (args.length == 2 && args[0].equalsIgnoreCase("shared")) {
             java.util.Collections.addAll(all, "off", "on");
         } else if (args.length == 2 && args[0].equalsIgnoreCase("settings")) {
@@ -532,7 +554,8 @@ public final class DeathBreakdownPlugin extends JavaPlugin implements Listener {
         LogicText.send(s, " &b" + c + " effects &7- the potion effects you had when you died, and the ones that had just run out");
         LogicText.send(s, " &b" + c + " now &7- while you're alive: what just hit you, what your gear stopped and how long you'd last");
         LogicText.send(s, " &b" + c + " close &7- your last close call again");
-        LogicText.send(s, " &b" + c + " stats &7- how often you died, what killed you the most, and your close calls");
+        LogicText.send(s, " &b" + c + " stats &7- how often you died, what killed you the most, your records and your close calls");
+        LogicText.send(s, " &b" + c + " stats killers &7- a chart of what killed you (also: kinds, and days for the last two weeks)");
         LogicText.send(s, " &b" + c + " copy &7- copy your last recap as text");
         if (view.shareDeaths && s.hasPermission("deathbreakdown.share")) LogicText.send(s, " &b" + c + " share &7- show your last death to everyone (add a player's name, or a number for an older death)");
         LogicText.send(s, " &b" + c + " shared &7- the deaths others shared, click one to open it (off and on: hide them or not)");

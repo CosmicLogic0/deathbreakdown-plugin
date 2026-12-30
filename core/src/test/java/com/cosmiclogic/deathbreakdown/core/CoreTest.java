@@ -668,7 +668,7 @@ public final class CoreTest {
         eq(3, again.of(id).total);
         eq(0, again.of(id).session);
         eq(2, again.of(id).by("Zombie"));
-        eq("[Total deaths: 3, Since you joined: 0, Top killers:,  1. Zombie: 2 deaths,  2. Lava: 1 death]", again.of(id).lines().toString());
+        eq("[Total deaths: 3, Since you joined: 0, Top killers:,  1. Zombie: 2 deaths,  2. Lava: 1 death, Biggest hit: 2.5\u2764 by Zombie.]", again.of(id).lines().toString());
         s.forget(id);
         eq(0, s.of(id).total);
 
@@ -1366,5 +1366,101 @@ public final class CoreTest {
         log.sample(id, 3000, 16, 0, 20); // healed, and the last hit comes in the same millisecond
         log.add(id, new Hit(3000, "Fall", "", Hit.Kind.ENVIRONMENT, "fall", 40, 0, 0, 0, 0, 0, 16, 0, false));
         near(4, HealthLine.healed(log.onDeath(id, "Steve", "x", 3000, null).health));
+    }
+
+    // ---- 1.13.0: charts, times and records ----
+
+    public static void testNumbers() {
+        DeathStats s = new DeathStats();
+        UUID id = UUID.randomUUID();
+        long now = 1_800_000_000_000L, day = 86_400_000L;
+        s.join(id, null, null);
+        eq("[Total deaths: 0, 0 since you joined.]", s.of(id).facts(true).toString());
+        yes(s.of(id).chart(DeathNumbers.View.DAYS, now).isEmpty() && s.of(id).chart(DeathNumbers.View.KILLERS, now).isEmpty(), "nothing yet");
+        s.alive(id, 1000);
+        for (int t = 1002; t <= 73_000; t += 2) s.alive(id, t); // an hour
+        s.alive(id, 90_000); // a jump doesn't count
+        Recap a = death(now - 2 * day, "Zombie", 2, drop("Dirt", 64, ""));
+        a.level = 7;
+        s.onDeath(id, a);
+        s.alive(id, 5); // a new body after respawning
+        for (int t = 7; t <= 24_005; t += 2) s.alive(id, t); // 20 minutes
+        List<Hit> boom = new ArrayList<Hit>();
+        boom.add(new Hit(now, "Creeper", "", Hit.Kind.EXPLOSION, "x", 43, 0, 0, 0, 0, 0, 20, 0, true));
+        s.onDeath(id, new Recap("Steve", "x", now, 10_000, boom));
+        s.onDeath(id, death(now, "Zombie", 1));
+        for (int t = 10; t <= 1210; t += 2) s.alive(id, t); // a minute
+        List<String> f = s.of(id).facts(true);
+        eq("Total deaths: 3, 3 since you joined.", f.get(0));
+        eq("Alive for 1 min. Your longest life: 1 h.", f.get(1));
+        eq("You die about every 26 min.", f.get(2)); // 80 minutes over three lives
+        eq("Biggest hit: 21.5\u2764 by Creeper.", f.get(3));
+        eq("Most items lost at once: 64.", f.get(4));
+        eq("Highest level lost: 7.", f.get(5));
+        yes(f.get(6).startsWith("Charts and records count since 20"), f.get(6));
+        List<DeathNumbers.Bar> k = s.of(id).chart(DeathNumbers.View.KILLERS, now);
+        eq("Zombie 2 (67%) 1.0", k.get(0).label + " " + k.get(0).amount() + " " + k.get(0).size);
+        eq("\u2588\u2588\u2588\u2588\u2588 Creeper: 1 (33%)", k.get(1).blocks() + k.get(1).text());
+        eq("Mobs", s.of(id).chart(DeathNumbers.View.KINDS, now).get(0).label);
+        List<DeathNumbers.Bar> d = s.of(id).chart(DeathNumbers.View.DAYS, now);
+        eq(14, d.size());
+        eq("Today 2, Yesterday 0", d.get(0).label + " " + d.get(0).count + ", " + d.get(1).label + " " + d.get(1).count);
+        eq(1, d.get(2).count);
+        eq("Yesterday: 0", d.get(1).blocks() + d.get(1).text());
+        // saved, loaded and sent
+        DeathStats.Counts back = DeathStats.Counts.decode(s.snapshot(id)), sent = DeathStats.Counts.decodePacket(s.of(id).encodePacket());
+        eq(s.of(id).encode(), back.encode());
+        eq(f.toString(), sent.facts(true).toString());
+        eq(null, DeathStats.Counts.decodePacket("DB1\nx\ny"));
+        eq(null, DeathStats.Counts.decodePacket(null));
+        // an older version reads "count, tab, killer" and skips what isn't a number
+        for (String line : s.snapshot(id).split("\n")) if (line.startsWith("+")) yes(!line.split("\t")[0].matches("\\+?[0-9]+"), line);
+        DeathStats.Counts junk = DeathStats.Counts.decode("DS1\t2\n2\tLava\n+life\tx\n+kind\tNOPE\t3\n+day\t1\n+new\t1\n+best\t1\t2\t-3\t\n");
+        eq(2, junk.by("Lava"));
+        yes(!junk.facts(true).isEmpty(), "junk is skipped");
+    }
+
+    public static void testNumbersFromOlderVersions() throws Exception {
+        File dir = Files.createTempDirectory("dbstats13").toFile();
+        UUID id = UUID.randomUUID();
+        Files.write(DeathStats.fileFor(dir, id).toPath(), "DS1\t9\n9\tCreeper\n".getBytes("UTF-8"));
+        DeathStats s = new DeathStats();
+        s.join(id, dir, four());
+        eq(9, s.of(id).total); // not counted twice
+        eq(4, s.of(id).chart(DeathNumbers.View.KINDS, 5000).get(0).count);
+        yes(s.of(id).lines(true).contains("Most items lost at once: 65."), "records from the saved deaths: " + s.of(id).lines(true));
+        yes(DeathStats.fileFor(dir, id).delete() && dir.delete(), "cleaned up");
+        yes(RecapCodec.knowsCharts(RecapCodec.encodeReplay(four().get(0))), "says it has charts");
+        eq(DeathNumbers.View.DAYS, DeathNumbers.View.of(" Days"));
+        eq(null, DeathNumbers.View.of("x"));
+        eq("59 s, 1 min, 2 h, 2 h 5 min", DeathNumbers.time(59_999) + ", " + DeathNumbers.time(60_000) + ", " + DeathNumbers.time(7_200_000) + ", " + DeathNumbers.time(7_500_000));
+    }
+
+    /** The statistics screen in a small and a big window: nothing outside of it, no text on other text. */
+    public static void testChartLayout() {
+        final DeathStats st = new DeathStats();
+        UUID id = UUID.randomUUID();
+        long now = 1_800_000_000_000L;
+        String[] who = {"Zombie", "Creeper", "An extremely long name of some modded boss monster", "Lava", "Fall", "Skeleton", "Bee", "Witch", "Blaze", "Ghast", "Husk", "Wolf"};
+        for (int i = 0; i < 60; i++) st.onDeath(id, death(now - i * 7_000_000L, who[i * 7 % who.length], 1 + i % 3, drop("Dirt", 64, "")));
+        for (final int[] size : new int[][]{{320, 240}, {427, 240}, {640, 360}, {960, 540}}) {
+            for (DeathNumbers.View v : DeathNumbers.View.values()) {
+                final List<int[]> texts = new ArrayList<int[]>();
+                int n = ChartLayout.draw(new ChartLayout.Pen() {
+                    @Override public void fill(int x0, int y0, int x1, int y1, int argb) {
+                        yes(x0 >= 0 && x1 <= size[0] && x0 < x1 && y0 >= 48 && y1 <= size[1] - 32 && y0 < y1, "bar inside " + size[0] + ": " + x0 + "," + y0 + "," + x1 + "," + y1);
+                    }
+                    @Override public void text(String s, int x, int y, int rgb) {
+                        int[] t = {x, y, x + width(s), y + 8};
+                        yes(x >= 0 && t[2] <= size[0] && y >= 48 && t[3] <= size[1] - 30, "text inside " + size[0] + ": " + s + " at " + x + "," + y);
+                        for (int[] o : texts) yes(t[0] >= o[2] || o[0] >= t[2] || t[1] >= o[3] || o[1] >= t[3], "text over text at " + size[0] + ": " + s);
+                        texts.add(t);
+                    }
+                    @Override public int width(String s) { return s.length() * 6; }
+                    @Override public String cut(String s, int max) { return s.substring(0, Math.max(0, Math.min(s.length(), max / 6))); }
+                }, st.of(id), v, true, new RecapConfig().palette(), size[0], 48, size[1] - 32, now);
+                yes(n >= (v == DeathNumbers.View.KINDS ? 1 : size[1] == 240 ? 4 : 9), v + " at " + size[0] + ": " + n + " bars");
+            }
+        }
     }
 }
