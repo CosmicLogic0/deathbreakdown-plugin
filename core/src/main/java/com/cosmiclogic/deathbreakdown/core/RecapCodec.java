@@ -15,6 +15,7 @@ import java.util.Locale;
  * Since 1.4.0 a 7th field holds "death number,deaths since joining,deaths by this killer".
  * Since 1.7.0 an 8th field holds the items that were lost (see {@link Drop}), and a 9th the experience level.
  * Since 1.8.0 a 10th field holds the health line (see {@link HealthLine}), since 1.9.0 an 11th the potion effects.
+ * Since 1.11.0 a 12th field says "O" for someone else's death; older readers show it like one of the player's own.
  */
 public final class RecapCodec {
     private RecapCodec() {}
@@ -56,12 +57,13 @@ public final class RecapCodec {
             b.append(HEADER).append('\n');
             b.append(esc(r.victim)).append('\t').append(esc(r.deathMessage)).append('\t').append(r.timeMs).append('\t').append(r.windowMs);
             if (flag != null) b.append('\t').append(flag);
-            boolean drops = flag != null && (!r.drops.isEmpty() || r.level > 0 || !r.health.isEmpty() || !r.effects.isEmpty());
+            boolean drops = flag != null && (!r.drops.isEmpty() || r.level > 0 || !r.health.isEmpty() || !r.effects.isEmpty() || r.foreign);
             if (flag != null && (!r.gear.isEmpty() || r.deathNumber > 0 || drops)) b.append('\t').append(esc(Gear.encode(r.gear)));
             if (flag != null && (r.deathNumber > 0 || drops)) b.append('\t').append(r.deathNumber).append(',').append(r.sessionDeaths).append(',').append(r.killerDeaths);
             if (drops) b.append('\t').append(esc(Drop.encode(r.drops))).append('\t').append(r.level);
-            if (flag != null && (!r.health.isEmpty() || !r.effects.isEmpty())) b.append('\t').append(HealthLine.encode(r.health, r.timeMs));
-            if (flag != null && !r.effects.isEmpty()) b.append('\t').append(esc(Effects.encode(r.effects)));
+            if (flag != null && (!r.health.isEmpty() || !r.effects.isEmpty() || r.foreign)) b.append('\t').append(HealthLine.encode(r.health, r.timeMs));
+            if (flag != null && (!r.effects.isEmpty() || r.foreign)) b.append('\t').append(esc(Effects.encode(r.effects)));
+            if (flag != null && r.foreign) b.append("\tO");
             b.append('\n');
             for (Hit h : hits) {
                 b.append(h.timeMs).append('\t').append(esc(h.source)).append('\t').append(esc(h.weapon)).append('\t')
@@ -101,6 +103,7 @@ public final class RecapCodec {
             if (top.length > 8) r.level = level(top[8]);
             if (top.length > 9) r.health = HealthLine.decode(top[9], r.timeMs);
             if (top.length > 10) r.effects = Effects.decode(un(top[10]));
+            r.foreign = top.length > 11 && "O".equals(top[11]);
             return r;
         } catch (RuntimeException e) {
             return null;

@@ -8,6 +8,7 @@ import com.cosmiclogic.deathbreakdown.core.Recap;
 import com.cosmiclogic.deathbreakdown.core.RecapConfig;
 import com.cosmiclogic.deathbreakdown.core.RecapStore;
 import com.cosmiclogic.deathbreakdown.core.RecapText;
+import com.cosmiclogic.deathbreakdown.core.Shares;
 import com.cosmiclogic.logiclib.paper.LogicConfigs;
 import com.cosmiclogic.logiclib.paper.LogicText;
 import com.cosmiclogic.logiclib.paper.LogicVersion;
@@ -39,6 +40,8 @@ public final class DeathBreakdownPlugin extends JavaPlugin implements Listener {
 
     final HitLog hits = new HitLog(10_000L);
     final DeathStats stats = new DeathStats();
+    /** 1.11.0: the deaths players showed to each other. */
+    final Shares shares = new Shares();
     /** The server's defaults (also what the console sees). Each player's own settings: {@link #settings}. */
     RecapConfig view = new RecapConfig();
     PlayerSettings settings;
@@ -140,6 +143,9 @@ public final class DeathBreakdownPlugin extends JavaPlugin implements Listener {
         v.showTip = c.getBoolean("show-tip", true);
         v.closeCalls = c.getBoolean("close-calls", true);
         v.closeCallHearts = range(c, "close-call-hearts", 2, 1, 5);
+        v.shareDeaths = c.getBoolean("share.enabled", true);
+        v.shareItems = c.getBoolean("share.items", false);
+        v.shareSeconds = range(c, "share.wait-seconds", 30, 0, 300);
         v.historySize = range(c, "history-size", 5, 1, 20);
         v.saveHistory = c.getBoolean("save-history", true);
         // 1.2.0: what players start with for the new settings, and the limits on what they can pick.
@@ -246,6 +252,7 @@ public final class DeathBreakdownPlugin extends JavaPlugin implements Listener {
 
     @EventHandler
     public void onQuit(PlayerQuitEvent e) {
+        shares.forget(e.getPlayer().getUniqueId());
         hits.forget(e.getPlayer().getUniqueId()); // live hits only; the history stays for /db after rejoining
         stats.forget(e.getPlayer().getUniqueId()); // saved at every death; read again when they join
         settings.forget(e.getPlayer().getUniqueId()); // read again from their file next time
@@ -356,7 +363,7 @@ public final class DeathBreakdownPlugin extends JavaPlugin implements Listener {
             if (target == null) { LogicText.send(sender, prefix(sender), "&c" + args[1] + " isn't online."); return true; }
             Recap r = hits.last(target.getUniqueId());
             if (r == null) { LogicText.send(sender, prefix(sender), "&7" + target.getName() + " has no death recap yet."); return true; }
-            if (sender instanceof Player) RecapChat.send((Player) sender, r, settings.of(((Player) sender).getUniqueId()));
+            if (sender instanceof Player) RecapChat.send((Player) sender, Shares.forOthers(r, true), settings.of(((Player) sender).getUniqueId()));
             else for (String line : RecapText.plainText(r, view.hearts).split("\n")) sender.sendMessage(line);
             return true;
         }
@@ -373,6 +380,12 @@ public final class DeathBreakdownPlugin extends JavaPlugin implements Listener {
             RecapChat.sendLastCloseCall(p, hits.lastCloseCall(p.getUniqueId()), stats.of(p.getUniqueId()), view);
             return true;
         }
+        if (sub.equals("share")) {
+            if (!p.hasPermission("deathbreakdown.share")) { LogicText.send(p, prefix(p), "&cNo permission."); return true; }
+            share(p, join(args, args.length), view);
+            return true;
+        }
+        if (sub.equals("shared")) { shared(p, args.length > 1 ? args[1] : "", view); return true; }
         if (sub.equals("stats")) {
             LogicText.send(p, prefix(p), "&fYour deaths");
             for (String line : stats.of(p.getUniqueId()).lines(view.hearts)) {
@@ -404,6 +417,51 @@ public final class DeathBreakdownPlugin extends JavaPlugin implements Listener {
         return true;
     }
 
+    /** The other players this one knows about: someone hidden by a vanish plugin counts as not online. */
+    private static List<Player> known(Player p) {
+        List<Player> out = new ArrayList<Player>();
+        for (Player o : Bukkit.getOnlinePlayers()) if (o.equals(p) || p.canSee(o)) out.add(o);
+        return out;
+    }
+
+    /** "/db share [player] [number]" (1.11.0) */
+    private void share(Player p, String typed, RecapConfig view) {
+        final List<Player> known = known(p);
+        // The players' own hearts setting, but the server's rules for sharing.
+        Shares.Result r = shares.share(p.getUniqueId(), p.getName(), hits.history(p.getUniqueId()), typed, new Shares.Players() {
+            @Override public UUID id(String name) {
+                for (Player o : known) if (o.getName().equalsIgnoreCase(name)) return o.getUniqueId();
+                return null;
+            }
+            @Override public String name(UUID id) {
+                for (Player o : known) if (o.getUniqueId().equals(id)) return o.getName();
+                return "?";
+            }
+        }, this.view, System.currentTimeMillis());
+        if (r.share == null) { LogicText.send(p, prefix(p), "&7" + RecapChat.safe(r.problem)); return; }
+        for (Player o : Bukkit.getOnlinePlayers()) {
+            if (!o.equals(p) && shares.tells(r.share, o.getUniqueId())) RecapChat.sendShare(o, r.share, settings.of(o.getUniqueId()));
+        }
+        if (r.share.to == null) RecapChat.sendShare(p, r.share, view);
+        else LogicText.send(p, prefix(p), "&7You showed that death to " + r.share.toName + ".");
+    }
+
+    /** "/db shared [number|off|on]" (1.11.0) */
+    private void shared(Player p, String which, RecapConfig view) {
+        UUID id = p.getUniqueId();
+        if (which.equalsIgnoreCase("off") || which.equalsIgnoreCase("on")) {
+            boolean off = which.equalsIgnoreCase("off");
+            shares.hide(id, off);
+            LogicText.send(p, prefix(p), "&7" + (off ? Shares.HIDDEN : Shares.SHOWN));
+        } else if (which.isEmpty()) {
+            RecapChat.sendShares(p, shares.visible(id), view);
+        } else {
+            Shares.Share one = which.matches("[0-9]{1,9}") ? shares.get(Integer.parseInt(which), id) : null;
+            if (one == null) LogicText.send(p, prefix(p), "&7" + Shares.GONE);
+            else if (!openBook(p, one.recap)) RecapChat.sendFull(p, one.recap, view);
+        }
+    }
+
     /** The words after the first one, up to (not including) {@code end}. */
     static String join(String[] args, int end) {
         StringBuilder b = new StringBuilder();
@@ -416,7 +474,8 @@ public final class DeathBreakdownPlugin extends JavaPlugin implements Listener {
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         List<String> all = new ArrayList<String>();
         if (args.length == 1) {
-            java.util.Collections.addAll(all, "help", "history", "show", "items", "health", "effects", "now", "close", "stats", "chat", "book", "copy");
+            java.util.Collections.addAll(all, "help", "history", "show", "items", "health", "effects", "now", "close", "stats", "shared", "chat", "book", "copy");
+            if (view.shareDeaths && sender.hasPermission("deathbreakdown.share")) all.add("share");
             if (sender.hasPermission("deathbreakdown.settings")) all.add("settings");
             if (sender.hasPermission("deathbreakdown.others")) all.add("player");
             if (sender.hasPermission("deathbreakdown.reload")) all.add("reload");
@@ -424,6 +483,10 @@ public final class DeathBreakdownPlugin extends JavaPlugin implements Listener {
             all.addAll(rest(DeathFilter.causes(hits.history(((Player) sender).getUniqueId())), join(args, args.length - 1)));
         } else if (args.length == 2 && args[0].equalsIgnoreCase("player") && sender.hasPermission("deathbreakdown.others")) {
             for (Player p : Bukkit.getOnlinePlayers()) all.add(p.getName());
+        } else if (args.length == 2 && args[0].equalsIgnoreCase("share") && sender instanceof Player) {
+            for (Player p : known((Player) sender)) if (!p.equals(sender)) all.add(p.getName());
+        } else if (args.length == 2 && args[0].equalsIgnoreCase("shared")) {
+            java.util.Collections.addAll(all, "off", "on");
         } else if (args.length == 2 && args[0].equalsIgnoreCase("settings")) {
             java.util.Collections.addAll(all, "general", "colors", "marker", "action-bar", "sound", "set", "reset", "preview");
         }
@@ -458,6 +521,8 @@ public final class DeathBreakdownPlugin extends JavaPlugin implements Listener {
         LogicText.send(s, " &b" + c + " close &7- your last close call again");
         LogicText.send(s, " &b" + c + " stats &7- how often you died, what killed you the most, and your close calls");
         LogicText.send(s, " &b" + c + " copy &7- copy your last recap as text");
+        if (view.shareDeaths && s.hasPermission("deathbreakdown.share")) LogicText.send(s, " &b" + c + " share &7- show your last death to everyone (add a player's name, or a number for an older death)");
+        LogicText.send(s, " &b" + c + " shared &7- the deaths others shared, click one to open it (off and on: hide them or not)");
         if (s.hasPermission("deathbreakdown.settings")) LogicText.send(s, " &b" + c + " settings &7- your colors, death marker, action bar and sound");
         if (s.hasPermission("deathbreakdown.others")) LogicText.send(s, " &b" + c + " player <name> &7- another player's last recap");
         if (s.hasPermission("deathbreakdown.reload")) LogicText.send(s, " &b" + c + " reload &7- reload config.yml");

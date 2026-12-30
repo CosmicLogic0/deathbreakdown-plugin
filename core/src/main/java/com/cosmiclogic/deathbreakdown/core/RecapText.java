@@ -104,6 +104,16 @@ public final class RecapText {
         }
     }
 
+    /** A sentence about the player, for the one who reads it: "Your health" is "Their health" in someone else's recap. */
+    public static String who(Recap r, String text) {
+        if (!r.foreign) return text;
+        return text.replaceAll("\\b(killed|hurt|saved) you\\b", "$1 them").replaceAll("\\bYou(r?)\\b", "They$1").replace("Theyr ", "Their ")
+                .replaceAll("\\byour\\b", "their").replaceAll("\\byou\\b", "they");
+    }
+
+    /** "Steve's death" */
+    public static String whose(Recap r) { return (r.victim.isEmpty() ? "Someone" : r.victim) + "'s death"; }
+
     /** One line for chat, e.g. "Killed by Skeleton (Bow): 9❤ in 4 hits. Armor stopped 3❤, enchants 1❤." */
     public static String summary(Recap r, boolean hearts) {
         Hit fb = r.finalBlow();
@@ -132,7 +142,7 @@ public final class RecapText {
         String help = Effects.tip(r); // 1.9.0: something that ran out too soon, or was carried but not used
         if (help.isEmpty()) help = WhatHelps.tip(r, hearts);
         if (help.isEmpty()) help = Effects.smallTip(r);
-        return help.isEmpty() ? fact(r) : help;
+        return help.isEmpty() ? fact(r) : who(r, help);
     }
 
     /** "Lava did 89% of the damage." or "Your gear stopped 45% of the damage.", or "". */
@@ -152,7 +162,7 @@ public final class RecapText {
         }
         float gear = r.totalArmor() + r.totalEnchants();
         if (raw > 0.01F && gear / raw >= 0.25F) {
-            return "Your gear stopped " + Math.round(100F * gear / raw) + "% of the damage.";
+            return who(r, "Your gear stopped " + Math.round(100F * gear / raw) + "% of the damage.");
         }
         if (r.hits.size() == 1 && r.finalBlow() != null && r.finalBlow().healthAfter <= 0.01F
                 && r.finalBlow().dealt > 0.01F && r.finalBlow().dealt == r.totalDealt() && raw >= 20F) {
@@ -225,7 +235,7 @@ public final class RecapText {
         String out = "Death number " + r.deathNumber + (r.sessionDeaths > 0 ? ", " + r.sessionDeaths + " since you joined." : ".");
         Hit fb = r.finalBlow();
         if (r.killerDeaths > 1 && fb != null) out += " " + fb.source + " killed you " + r.killerDeaths + " times.";
-        return out;
+        return who(r, out);
     }
 
     /** The whole recap as plain text, for copying into Discord or a bug report. */

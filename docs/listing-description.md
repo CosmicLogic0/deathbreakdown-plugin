@@ -43,6 +43,9 @@ The armor they wore and what they held, with enchantments and durability, in the
 ### 🎒 What you lost *(new in 1.7.0)*
 `/db items` lists everything you dropped, with counts and enchantments, and even what was inside your shulker boxes. A countdown shows about how long your items stay on the ground, and you get a warning above the hotbar when a minute is left. It also tells you which level you lost.
 
+### 📣 Showing a death to others
+`/db share` shows a player's death to everyone: one line in chat, and a click opens the whole recap. `/db share Steve` shows it only to Steve. It never says where they died, and what they dropped is left out, so nobody runs for the loot. You can turn it off or change the wait between two shares in config.yml, and `deathbreakdown.share` says who may do it.
+
 ### 😮‍💨 While they're still alive
 `/db now` looks at a player's last seconds before it's too late: what hit them and how often, what their gear stopped, and *"At this pace you have about 6 seconds left."* After a fight that left them with almost no health, one line tells them what nearly got them: *"Close call! 1.5❤ left after Creeper."* Hovering it shows the whole fight, and so does `/db close`. `/db stats` counts close calls. Players can turn the message off for themselves, and you can for everyone (`close-calls` in config.yml).
 
@@ -88,6 +91,8 @@ Settings live in `plugins/DeathBreakdown/config.yml`: the time window, hearts or
 | `/db effects` | The potion effects you had, and the ones that had just run out |
 | `/db now` | While you're alive: what just hit you and how long you'd last |
 | `/db close` | Your last close call again |
+| `/db share` | Show your last death to everyone (add a player's name, or a number for an older death) |
+| `/db shared` | The deaths others shared, click one to open it |
 | `/db stats` | Your total deaths, top killers and close calls |
 | `/db copy` | Copy your last recap as text |
 | `/db settings` | Your own colors, death marker, action bar and sound (`deathbreakdown.settings`, everyone) |

@@ -38,6 +38,15 @@ close-calls: true
 # how many hearts or fewer they must have had left (1-5)
 close-call-hearts: 2
 
+# Players can show a death to everyone or to one player with /db share. It says how they died, never where.
+# Who may do it: the permission deathbreakdown.share (everyone by default). (added in 1.11.0)
+share:
+  enabled: true
+  # also list what they dropped (off, so nobody runs for the loot)
+  items: false
+  # how long a player has to wait before sharing another death, in seconds (0-300)
+  wait-seconds: 30
+
 # How many of each player's last deaths to keep (1-20). /db history lists them. (added in 1.1.0)
 history-size: 5
 

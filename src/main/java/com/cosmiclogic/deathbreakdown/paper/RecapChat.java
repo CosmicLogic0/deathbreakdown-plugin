@@ -10,6 +10,7 @@ import com.cosmiclogic.deathbreakdown.core.Palette;
 import com.cosmiclogic.deathbreakdown.core.Recap;
 import com.cosmiclogic.deathbreakdown.core.RecapConfig;
 import com.cosmiclogic.deathbreakdown.core.RecapText;
+import com.cosmiclogic.deathbreakdown.core.Shares;
 import com.cosmiclogic.logiclib.paper.LogicText;
 import net.md_5.bungee.api.chat.BaseComponent;
 import net.md_5.bungee.api.chat.ClickEvent;
@@ -57,7 +58,7 @@ final class RecapChat {
     }
 
     /** An "&" in an item's name must not turn into a color code. */
-    private static String safe(String s) { return s.replaceAll("&(?=[0-9a-fk-orxA-FK-ORX#])", "\uFF06"); }
+    static String safe(String s) { return s.replaceAll("&(?=[0-9a-fk-orxA-FK-ORX#])", "\uFF06"); }
 
     /** "/db items": everything the player dropped, and about how long it stays there. */
     static void sendItems(Player p, Recap r, RecapConfig v, String left) {
@@ -119,6 +120,43 @@ final class RecapChat {
         what.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, TextComponent.fromLegacyText(LogicText.color(k(v, Palette.Slot.INFO, "&7") + safe(f.details(v.hearts, v.showTip))))));
         what.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/deathbreakdown close"));
         return cb.append(what).create();
+    }
+
+    // ---- 1.11.0: deaths players showed to each other ----
+
+    /** "Steve shared a death: ... [Open]", with the details on hover, in the reader's own colors and hearts setting. */
+    static void sendShare(Player p, Shares.Share s, RecapConfig v) {
+        try {
+            p.spigot().sendMessage(share(s, v));
+        } catch (Throwable t) {
+            // No BungeeCord chat API on this server: plain text instead.
+            LogicText.send(p, prefix(v), k(v, Palette.Slot.SUMMARY, "&f") + safe(s.line(v.hearts)) + " " + k(v, Palette.Slot.INFO, "&7") + "(/db shared " + s.id + ")");
+        }
+    }
+
+    static BaseComponent[] share(Shares.Share s, RecapConfig v) {
+        ComponentBuilder cb = new ComponentBuilder("");
+        cb.append(TextComponent.fromLegacyText(LogicText.color(prefix(v) + " " + k(v, Palette.Slot.SUMMARY, "&f") + safe(s.line(v.hearts)))));
+        TextComponent open = new TextComponent(TextComponent.fromLegacyText(LogicText.color(" " + k(v, Palette.Slot.LINK, "&b") + "[Open]")));
+        open.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, TextComponent.fromLegacyText(hoverText(s.recap, v))));
+        open.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, s.command()));
+        return cb.append(open).create();
+    }
+
+    /** "/db shared" */
+    static void sendShares(Player p, List<Shares.Share> all, RecapConfig v) {
+        LogicText.send(p, prefix(v), all.isEmpty() ? "&7" + Shares.NONE : k(v, Palette.Slot.SUMMARY, "&f") + "Shared deaths " + k(v, Palette.Slot.INFO, "&7") + "(click to open):");
+        for (Shares.Share s : all) {
+            String line = k(v, Palette.Slot.INFO, "&7") + s.id + ". " + k(v, Palette.Slot.SUMMARY, "&f") + safe(s.listLine(System.currentTimeMillis(), v.hearts));
+            try {
+                TextComponent c = new TextComponent(TextComponent.fromLegacyText(LogicText.color(line)));
+                c.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, s.command()));
+                c.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, TextComponent.fromLegacyText(LogicText.color("&7Open this recap"))));
+                p.spigot().sendMessage(c);
+            } catch (Throwable t) {
+                LogicText.send(p, line + " &8(/db shared " + s.id + ")");
+            }
+        }
     }
 
     /** "/db effects": one line each, with what it does (1.9.0). */
@@ -231,13 +269,14 @@ final class RecapChat {
 
     static BaseComponent[] build(Recap r, RecapConfig v) {
         ComponentBuilder cb = new ComponentBuilder("");
-        cb.append(TextComponent.fromLegacyText(LogicText.color(prefix(v) + " " + k(v, Palette.Slot.SUMMARY, "&f") + RecapText.summary(r, v.hearts))));
+        cb.append(TextComponent.fromLegacyText(LogicText.color(prefix(v) + " " + k(v, Palette.Slot.SUMMARY, "&f") + (r.foreign ? RecapText.whose(r) + ": " : "") + RecapText.summary(r, v.hearts))));
         TextComponent details = new TextComponent(TextComponent.fromLegacyText(LogicText.color(" " + k(v, Palette.Slot.LINK, "&b") + "[details]")));
         details.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, TextComponent.fromLegacyText(hoverText(r, v))));
         TextComponent open = new TextComponent(TextComponent.fromLegacyText(LogicText.color(" " + k(v, Palette.Slot.LINK, "&a") + "[Open recap]")));
         open.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/deathbreakdown book"));
         open.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, TextComponent.fromLegacyText(LogicText.color("&7Open the full recap as a book"))));
-        cb.append(details).append(open);
+        cb.append(details);
+        if (!r.foreign) cb.append(open); // "/db book" is the reader's own death
         TextComponent copy = copyLink(" " + k(v, Palette.Slot.MUTED, "&7") + "[copy]", "&7Copy this recap as text (for Discord or a bug report)", RecapText.plainText(r, v.hearts));
         if (copy != null) cb.append(copy);
         return cb.create();

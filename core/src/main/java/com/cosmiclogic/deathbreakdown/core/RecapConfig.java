@@ -70,6 +70,10 @@ public final class RecapConfig {
     // Added in 1.10.0
     public boolean closeCalls = true;     // a line in chat after getting out of a fight with almost no health
     public int closeCallHearts = 2;       // how little is "almost no health" (1-5 hearts)
+    // Added in 1.11.0
+    public boolean shareDeaths = true;    // /db share
+    public boolean shareItems = false;    // with the list of what was dropped
+    public int shareSeconds = 30;         // how long a player waits before sharing another one
     // Added in 1.4.0
     public boolean showDeathCount = true; // "Death number 12, 3 since you joined."
 

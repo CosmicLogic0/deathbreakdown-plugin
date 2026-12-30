@@ -50,6 +50,9 @@ public final class Option {
         o.add(bool("showTip", GENERAL, "Tip line", "Show one short tip, e.g. \"Fire Protection IV would have stopped 5.2❤ more.\"", false));
         o.add(bool("closeCalls", GENERAL, "Close calls", "After you get out of a fight with almost no health left: one line in chat that says what nearly killed you.", false));
         o.add(integer("closeCallHearts", GENERAL, "Close call at", "How many hearts or fewer you must have had left for a close call (1-5).", 1, 5, 1, false));
+        o.add(bool("shareDeaths", GENERAL, "Sharing", "Players can show a death to others: /db share, or the Share button.", false));
+        o.add(bool("shareItems", GENERAL, "Share what was dropped", "Shared deaths also list what the player dropped. Off, so nobody runs for the loot.", false));
+        o.add(integer("shareSeconds", GENERAL, "Wait between shares", "Seconds a player has to wait before sharing another death (0-300).", 0, 300, 10, false));
         o.add(bool("itemsWarning", GENERAL, "Items warning", "Warn above the hotbar when your dropped items have about a minute left.", true));
         o.add(integer("updateTicks", GENERAL, "Update speed", "How often the HUD and death marker update, in ticks (1-40; 20 ticks = 1 second).", 1, 40, 1, true));
         // Recap screen
@@ -241,6 +244,7 @@ public final class Option {
                 if (key.equals("markerRange")) return label + ": " + v + " blocks";
                 if (key.equals("updateTicks")) return label + ": every " + v + (v.equals("1") ? " tick" : " ticks");
                 if (key.equals("closeCallHearts")) return label + ": " + v + (v.equals("1") ? " heart" : " hearts");
+                if (key.equals("shareSeconds")) return label + ": " + v + " s";
                 return label + ": " + v;
             case DECIMAL: return label + ": " + v;
             case CHOICE: return label + ": " + v.replace('_', ' ');

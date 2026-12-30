@@ -1153,6 +1153,96 @@ public final class CoreTest {
         yes(log.lastCloseCall(u) == null, "gone when they leave");
     }
 
+    /** Steve and Alex are online. */
+    private static final UUID STEVE = new UUID(0, 1), ALEX = new UUID(0, 2);
+    private static final Shares.Players ONLINE = new Shares.Players() {
+        @Override public UUID id(String name) { return name.equalsIgnoreCase("steve") ? STEVE : name.equalsIgnoreCase("alex") ? ALEX : null; }
+        @Override public String name(UUID id) { return id.equals(STEVE) ? "Steve" : "Alex"; }
+    };
+
+    private static List<Recap> threeDeaths() {
+        List<Recap> h = new ArrayList<Recap>();
+        for (int i = 1; i <= 3; i++) {
+            Recap r = new Recap("Steve", "Steve died " + i, i * 100_000L, 10_000, java.util.Collections.singletonList(
+                    new Hit(i * 100_000L, "Mob " + i, "", Hit.Kind.MOB, "x", 20, 0, 0, 0, 0, 0, 20, 0, true)), null,
+                    java.util.Collections.singletonList(new Drop(new Gear(Gear.Slot.MAINHAND, "minecraft:diamond", "Diamond", 0, 0, null), 3, false, "")));
+            r.level = 12;
+            h.add(r);
+        }
+        return h;
+    }
+
+    public static void testShare() {
+        Shares s = new Shares();
+        RecapConfig c = new RecapConfig();
+        List<Recap> h = threeDeaths();
+        Shares.Result a = s.share(STEVE, "Steve", h, "", ONLINE, c, 301_000);
+        eq("Steve shared a death: Killed by Mob 3: 10❤ in 1 hit.", a.share.line(true));
+        eq("/deathbreakdown shared 1", a.share.command());
+        yes(a.share.recap.foreign && a.share.recap.drops.isEmpty() && a.share.recap.level == 0, "what was dropped stays private");
+        yes(!h.get(2).foreign && h.get(2).level == 12, "their own recap isn't touched");
+        eq("You just shared a death. Wait 30 seconds.", s.share(STEVE, "Steve", h, "2", ONLINE, c, 301_000).problem);
+        eq("You just shared a death. Wait 1 second.", s.share(STEVE, "Steve", h, "2", ONLINE, c, 330_500).problem);
+        c.shareItems = true;
+        Shares.Result b = s.share(STEVE, "Steve", h, "2 with alex", ONLINE, c, 331_000);
+        eq("Steve shared a death with you (2 min ago): Killed by Mob 2: 20 in 1 hit.", b.share.line(false));
+        eq("Steve, just now, only for Alex: Killed by Mob 2: 10❤ in 1 hit.", b.share.listLine(332_000, true));
+        yes(b.share.recap.dropCount() == 3 && b.share.recap.level == 12, "with the items when the server allows it");
+        UUID eve = new UUID(0, 3);
+        yes(s.get(2, eve) == null && s.get(2, ALEX) == b.share && s.get(2, STEVE) == b.share && s.get(9, ALEX) == null, "only for Alex");
+        eq(1, s.visible(eve).size());
+        yes(s.visible(ALEX).get(0) == b.share, "newest first");
+        yes(s.tells(a.share, eve) && !s.tells(b.share, eve) && s.tells(b.share, ALEX), "who hears about it");
+        s.hide(ALEX, true);
+        yes(!s.tells(a.share, ALEX) && s.get(1, ALEX) != null, "/db shared off");
+        eq("Alex doesn't want to see shared deaths right now.", s.share(STEVE, "Steve", h, "Alex", ONLINE, c, 999_000).problem);
+        s.forget(ALEX);
+        yes(s.tells(a.share, ALEX), "back after rejoining");
+        eq("Killed by Mob 1", RecapText.summary(s.share(STEVE, "Steve", h, "@100000", ONLINE, c, 999_000).share.recap, true).split(":")[0]);
+        c.shareSeconds = 0;
+        for (int i = 0; i < 30; i++) yes(s.share(ALEX, "Alex", h, "everyone", ONLINE, c, 999_000 + i).share != null, "no wait");
+        eq(Shares.KEPT, s.visible(ALEX).size());
+        yes(s.get(1, ALEX) == null, "the oldest one is gone");
+        yes(s.on("world").visible(ALEX).isEmpty() && s.on("world") == s, "another world starts empty");
+    }
+
+    public static void testShareProblems() {
+        Shares s = new Shares();
+        RecapConfig c = new RecapConfig();
+        List<Recap> h = threeDeaths();
+        eq("No death to share yet.", s.share(STEVE, "Steve", new ArrayList<Recap>(), "", ONLINE, c, 1).problem);
+        eq("Bob isn't online.", s.share(STEVE, "Steve", h, "Bob", ONLINE, c, 1).problem);
+        eq("Bob isn't online.", s.share(STEVE, "Steve", h, "Alex Bob", ONLINE, c, 1).problem);
+        eq("That's you. /db share shows it to everyone.", s.share(STEVE, "Steve", h, "steve", ONLINE, c, 1).problem);
+        eq("You have 3 deaths saved. /db history lists them.", s.share(STEVE, "Steve", h, "4", ONLINE, c, 1).problem);
+        eq("You have 3 deaths saved. /db history lists them.", s.share(STEVE, "Steve", h, "0", ONLINE, c, 1).problem);
+        eq("That death isn't saved any more.", s.share(STEVE, "Steve", h, "@5", ONLINE, c, 1).problem);
+        yes(s.share(STEVE, "Steve", h, "3 alex", ONLINE, c, 1).share != null, "a mistake doesn't start the wait");
+        c.shareDeaths = false;
+        eq("Sharing deaths is turned off here.", s.share(ALEX, "Alex", h, "", ONLINE, c, 1).problem);
+    }
+
+    public static void testSomeoneElsesRecap() {
+        Recap r = threeDeaths().get(0);
+        r.deathNumber = 4;
+        r.sessionDeaths = 2;
+        r.killerDeaths = 3;
+        r.effects = java.util.Collections.singletonList(new Effect("minecraft:fire_resistance", null, 1, 100, 2000, false));
+        eq("Death number 4, 2 since you joined. Mob 1 killed you 3 times.", RecapText.countLine(r));
+        Recap o = Shares.forOthers(r, true);
+        eq("Death number 4, 2 since they joined. Mob 1 killed them 3 times.", RecapText.countLine(o));
+        eq("Fire Resistance ran out 2.0s before they died.", Effects.line(o));
+        eq("Their gear stopped it. They had more than they need, in their bag.", RecapText.who(o, "Your gear stopped it. You had more than you need, in your bag."));
+        eq("Items they dropped", RecapText.who(o, "Items you dropped"));
+        eq("Steve's death", RecapText.whose(o));
+        Recap back = RecapCodec.decode(RecapCodec.encodeReplay(o));
+        yes(back.foreign && back.dropCount() == 3 && back.effects.size() == 1 && back.deathNumber == 4, "travels to the client");
+        yes(!RecapCodec.decode(RecapCodec.encodeReplay(r)).foreign, "your own stays yours");
+        Recap bare = Shares.forOthers(new Recap("Alex", "x", 5, 10_000, r.hits), false);
+        back = RecapCodec.decode(RecapCodec.encodeReplay(bare));
+        yes(back.foreign && back.gear.isEmpty() && back.drops.isEmpty() && back.health.isEmpty() && back.effects.isEmpty() && back.level == 0, "also with nothing else in it");
+    }
+
     public static void testCloseCallStats() {
         DeathStats.Counts c = new DeathStats.Counts();
         eq("", c.closeLine(true));

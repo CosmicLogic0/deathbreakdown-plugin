@@ -76,7 +76,7 @@ final class RecapBook {
         if (v.showDrops) pages.addAll(dropPages(r, v));
 
         String health = v.showHealth ? cut(com.cosmiclogic.deathbreakdown.core.HealthLine.sentence(r, v.hearts), 170) : "";
-        if (!health.isEmpty()) pages.add(B(v, Palette.Slot.TITLE, "§6") + "§lYour health§r\n\n§0" + health + "\n\n" + B(v, Palette.Slot.MUTED, "§8") + "/db health shows it as a graph.");
+        if (!health.isEmpty()) pages.add(B(v, Palette.Slot.TITLE, "§6") + "§l" + RecapText.who(r, "Your health") + "§r\n\n§0" + health + "\n\n" + B(v, Palette.Slot.MUTED, "§8") + (r.foreign ? "" : "/db health shows it as a graph."));
 
         String effects = v.showEffects ? cut(com.cosmiclogic.deathbreakdown.core.Effects.line(r), 190) : "";
         if (!effects.isEmpty()) pages.add(B(v, Palette.Slot.TITLE, "§6") + "§lPotion effects§r\n\n§0" + effects);
@@ -87,7 +87,7 @@ final class RecapBook {
             count = B(v, Palette.Slot.INFO, "§8") + count;
             int last = pages.size() - 1;
             if (lines(pages.get(last) + "\n\n" + count) <= PAGE_LINES) pages.set(last, pages.get(last) + "\n\n" + count);
-            else pages.add(B(v, Palette.Slot.TITLE, "§6") + "§lYour deaths§r\n\n" + count);
+            else pages.add(B(v, Palette.Slot.TITLE, "§6") + "§l" + RecapText.who(r, "Your deaths") + "§r\n\n" + count);
         }
 
         int n = 1;
@@ -117,7 +117,7 @@ final class RecapBook {
     static List<String> gearPages(Recap r, RecapConfig v) {
         List<String> out = new ArrayList<String>();
         if (r.gear.isEmpty()) return out;
-        String title = B(v, Palette.Slot.TITLE, "§6") + "§lYour gear§r\n", page = title;
+        String title = B(v, Palette.Slot.TITLE, "§6") + "§l" + RecapText.who(r, "Your gear") + "§r\n", page = title;
         for (Gear g : r.gear) {
             StringBuilder b = new StringBuilder("\n§0").append(cut(g.name, 40));
             if (!g.enchants.isEmpty()) {
@@ -140,7 +140,7 @@ final class RecapBook {
     static List<String> dropPages(Recap r, RecapConfig v) {
         List<String> out = new ArrayList<String>();
         if (r.drops.isEmpty() && r.level == 0) return out;
-        String title = B(v, Palette.Slot.TITLE, "§6") + "§lYou dropped§r\n" + B(v, Palette.Slot.MUTED, "§8") + RecapText.dropsTitle(r) + "\n", page = title;
+        String title = B(v, Palette.Slot.TITLE, "§6") + "§l" + RecapText.who(r, "You dropped") + "§r\n" + B(v, Palette.Slot.MUTED, "§8") + RecapText.dropsTitle(r) + "\n", page = title;
         for (int i = 0; i < r.drops.size(); i++) {
             Drop d = r.drops.get(i);
             String b = "\n" + (d.gone ? B(v, Palette.Slot.MUTED, "§8") : d.item.enchants.isEmpty() ? "§0" : B(v, Palette.Slot.ENCHANTS, "§5")) + cut(d.label(), 40)

@@ -68,7 +68,7 @@ public final class Effects {
             else had.append(had.length() == 0 ? "You had " : ", ").append(e.text());
         }
         if (had.length() > 0) had.append('.');
-        return had + (had.length() > 0 && ended.length() > 0 ? " " : "") + ended;
+        return RecapText.who(r, had + (had.length() > 0 && ended.length() > 0 ? " " : "") + ended);
     }
 
     /** The tooltip of one effect. */

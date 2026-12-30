@@ -126,6 +126,29 @@ final class SelfTest {
             check("Splash Potion of Healing".equals(PaperEffects.potionName("SPLASH_POTION", "INSTANT_HEAL"))
                     && "Arrow of Swiftness".equals(PaperEffects.potionName("TIPPED_ARROW", "LONG_SWIFTNESS")), "potion names");
             report.append("effects ok; ");
+            // 1.11.0: showing a death to others: the line, the copy without the items, "they" instead of "you", the book
+            com.cosmiclogic.deathbreakdown.core.Shares shares = new com.cosmiclogic.deathbreakdown.core.Shares();
+            com.cosmiclogic.deathbreakdown.core.Shares.Result shown = shares.share(someone, "Tester", java.util.Collections.singletonList(brewed), "", null, hearts, now + 9000);
+            check(shown.share != null, "shared: " + shown.problem);
+            check(shown.share.line(true).startsWith("Tester shared a death: Killed by Lava"), "share line = " + shown.share.line(true));
+            check(RecapChat.hoverText(shown.share.recap, hearts).contains(had.replace("You had", "They had").replace("you died", "they died"))
+                    && RecapChat.hoverText(shown.share.recap, hearts).contains("Their Fire Resistance ran out"), "someone else's recap");
+            boolean theirPage = false;
+            for (String page : RecapBook.pages(shown.share.recap, hearts)) {
+                theirPage |= page.contains("Their health");
+                check(!page.contains("Your ") && RecapBook.lines(page) <= RecapBook.PAGE_LINES, "a page about someone else: " + page.replace('\n', '/'));
+            }
+            check(theirPage, "someone else's health in the book");
+            check(!shares.share(someone, "Tester", java.util.Collections.singletonList(brewed), "", null, hearts, now + 9000).problem.isEmpty(), "the wait between shares");
+            check(plugin.view.shareDeaths && !plugin.view.shareItems && plugin.view.shareSeconds == 30, "share settings from config.yml");
+            try {
+                StringBuilder all = new StringBuilder();
+                for (BaseComponent part : RecapChat.share(shown.share, hearts)) all.append(part.toPlainText());
+                check(all.toString().contains("] Tester shared a death: ") && all.toString().endsWith(" [Open]"), "share in chat: " + all);
+            } catch (NoClassDefFoundError e) {
+                report.append("(plain text) ");
+            }
+            report.append("share ok; ");
             // 1.10.0: the same for someone still alive, a close call in chat, and the count in the stats file
             com.cosmiclogic.deathbreakdown.core.HitLog alive = new com.cosmiclogic.deathbreakdown.core.HitLog(10_000);
             java.util.UUID lucky = java.util.UUID.randomUUID();

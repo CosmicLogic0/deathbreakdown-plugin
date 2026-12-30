@@ -131,7 +131,7 @@ public final class HealthLine {
         float sec = Math.max(0, r.timeMs - line.get(peak + 1).timeMs) / 1000F;
         String out = "From " + full + " to 0 in " + (drops <= 1 ? "one hit." : String.format(Locale.ROOT, "%.1f seconds.", sec));
         float back = healed(line, p.timeMs, Long.MAX_VALUE);
-        if (back >= REAL) return out + " You got " + RecapText.amount(back, hearts) + " back on the way.";
+        if (back >= REAL) return out + RecapText.who(r, " You got ") + RecapText.amount(back, hearts) + " back on the way.";
         int food = line.get(line.size() - 1).food;
         if (drops > 1 && food >= 0 && food < HEAL_FOOD) {
             out += " Too hungry to heal: food was at " + RecapText.amount(food / 2F, false) + " of 10, healing starts at 9.";

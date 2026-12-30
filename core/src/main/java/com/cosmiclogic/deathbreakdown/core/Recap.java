@@ -25,6 +25,9 @@ public final class Recap {
     /** The potion effects they had, and the ones that had just ended (1.9.0). Set right after the recap is built. */
     public volatile List<Effect> effects = java.util.Collections.emptyList();
 
+    /** Someone else's death (1.11.0): shared by them, or looked up by an operator. The texts say "they" then. */
+    public volatile boolean foreign;
+
     public Recap(String victim, String deathMessage, long timeMs, long windowMs, List<Hit> hits) {
         this(victim, deathMessage, timeMs, windowMs, hits, null);
     }
