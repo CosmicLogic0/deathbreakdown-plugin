@@ -93,6 +93,39 @@ final class SelfTest {
             for (String page : RecapBook.pages(fight, hearts)) healthPage |= page.contains("Your health") && page.contains("back on the way") && RecapBook.lines(page) <= RecapBook.PAGE_LINES;
             check(healthPage, "health in the book");
             report.append("health ok; ");
+            // 1.9.0: potion effects and potion names, read from this server's own classes
+            java.util.List<com.cosmiclogic.deathbreakdown.core.Effect> fx = PaperEffects.read(java.util.Arrays.asList(
+                    new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.NIGHT_VISION, 1200, 1),
+                    new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.POISON, 80, 0)));
+            check(fx.size() == 2 && "minecraft:night_vision".equals(fx.get(0).id) && "Night Vision II (1:00)".equals(fx.get(0).text())
+                    && fx.get(1).kind() == -1, "effects = " + (fx.isEmpty() ? "none" : fx.get(0).id + " " + fx.get(0).text()));
+            hl.effects(someone, now + 5000, java.util.Collections.singletonList(new com.cosmiclogic.deathbreakdown.core.Effect("FIRE_RESISTANCE", null, 1, 100)));
+            hl.effects(someone, now + 6000, fx);
+            hl.add(someone, new com.cosmiclogic.deathbreakdown.core.Hit(now + 8000, "Lava", "", com.cosmiclogic.deathbreakdown.core.Hit.Kind.ENVIRONMENT, "LAVA", 20, 0, 0, 0, 0, 0, 20, 0, false));
+            Recap brewed = hl.onDeath(someone, "Tester", "x", now + 8000, null);
+            String had = "You had Night Vision II (1:00), Poison (0:04). Fire Resistance ran out 2.0s before you died.";
+            check(RecapChat.hoverText(brewed, hearts).contains(had), "effects in the hover: " + com.cosmiclogic.deathbreakdown.core.Effects.line(brewed));
+            check(RecapChat.hoverText(brewed, hearts).contains("Your Fire Resistance ran out 2.0s before you died."), "effects tip");
+            check(RecapChat.effectLine(brewed.effects.get(2), hearts).contains("Fire and lava can't hurt you."), "effects in chat");
+            boolean effectPage = false;
+            for (String page : RecapBook.pages(brewed, hearts)) effectPage |= page.contains(had) && RecapBook.lines(page) <= RecapBook.PAGE_LINES;
+            check(effectPage, "effects in the book");
+            hearts.showEffects = false;
+            check(!RecapChat.hoverText(brewed, hearts).contains("Night Vision"), "effects turned off");
+            hearts.showEffects = true;
+            ItemStack bottle = new ItemStack(org.bukkit.Material.POTION);
+            org.bukkit.inventory.meta.PotionMeta brew = (org.bukkit.inventory.meta.PotionMeta) bottle.getItemMeta();
+            try {
+                brew.getClass().getMethod("getBasePotionType");
+                org.bukkit.inventory.meta.PotionMeta.class.getMethod("setBasePotionType", org.bukkit.potion.PotionType.class).invoke(brew, org.bukkit.potion.PotionType.FIRE_RESISTANCE);
+            } catch (NoSuchMethodException old) {
+                brew.setBasePotionData(new org.bukkit.potion.PotionData(org.bukkit.potion.PotionType.FIRE_RESISTANCE));
+            }
+            bottle.setItemMeta(brew);
+            check("Potion of Fire Resistance".equals(PaperGear.of(Gear.Slot.MAINHAND, bottle).name), "potion name = " + PaperGear.of(Gear.Slot.MAINHAND, bottle).name);
+            check("Splash Potion of Healing".equals(PaperEffects.potionName("SPLASH_POTION", "INSTANT_HEAL"))
+                    && "Arrow of Swiftness".equals(PaperEffects.potionName("TIPPED_ARROW", "LONG_SWIFTNESS")), "potion names");
+            report.append("effects ok; ");
             check(r.hits.size() == 3 && r.finalBlow().finalBlow, "recap built");
             report.append("recap ok; ");
 

@@ -46,6 +46,9 @@ The armor they wore and what they held, with enchantments and durability, in the
 ### 💓 How your health went down
 `/db health` shows your last seconds as a graph in chat, one row a second: how much health you had, every hit, and what you healed in between. The details and the book say it in one line, like "From 10❤ to 0 in 4.2 seconds. You got 3❤ back on the way.", or that you were too hungry to heal.
 
+### 🧪 Your potion effects
+The details and the book show every effect the player had when they died, with its level and the time left, and the ones that ran out in the last seconds. There's a tip like *"Your Fire Resistance ran out 2.4s before you died."* or *"You had a Totem of Undying, but not in your hand."* `/db effects` lists them with what each one does.
+
 ### 💡 What would have helped *(new in 1.6.0)*
 In the hover and the book. It works out which protection would have made the biggest difference: *"Fire Protection IV would have stopped 4.8❤ more."* If nothing would have, you get one line that sums it up instead: *"Lava did 80% of the damage."*
 
@@ -79,6 +82,7 @@ Settings live in `plugins/DeathBreakdown/config.yml`: the time window, hearts or
 | `/db history <cause>` | Only deaths by that cause, like `creeper`, `lava` or `players` |
 | `/db items` | Everything you dropped (add a number for an older death) |
 | `/db health` | How your health went up and down before you died |
+| `/db effects` | The potion effects you had, and the ones that had just run out |
 | `/db stats` | Your total deaths and top killers |
 | `/db copy` | Copy your last recap as text |
 | `/db settings` | Your own colors, death marker, action bar and sound (`deathbreakdown.settings`, everyone) |

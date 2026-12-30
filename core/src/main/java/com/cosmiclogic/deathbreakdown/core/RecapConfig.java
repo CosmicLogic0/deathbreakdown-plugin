@@ -66,6 +66,7 @@ public final class RecapConfig {
     public boolean itemsWarning = true;   // a line above the hotbar a minute before your items disappear
     public boolean showDrops = true;      // the list of what you dropped
     public boolean showHealth = true;     // how your health went up and down (1.8.0)
+    public boolean showEffects = true;    // the potion effects you had (1.9.0)
     // Added in 1.4.0
     public boolean showDeathCount = true; // "Death number 12, 3 since you joined."
 

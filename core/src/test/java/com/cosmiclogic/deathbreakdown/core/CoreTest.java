@@ -989,4 +989,80 @@ public final class CoreTest {
         eq(r.health.size(), RecapCodec.decode(RecapCodec.encodeReplay(r)).health.size());
         eq(0, new HitLog(1000).onDeath(u, "Steve", "", 1, null).health.size());
     }
+
+    // ---- 1.9.0: potion effects ----
+
+    private static List<Effect> fx(Effect... e) { return java.util.Arrays.asList(e); }
+
+    public static void testEffectsWatched() {
+        HitLog log = new HitLog(10_000);
+        java.util.UUID u = java.util.UUID.randomUUID();
+        Effect speed = new Effect("minecraft:speed", "Speed", 2, 80_000);
+        log.effects(u, 0, fx(new Effect("minecraft:luck", null, 1, 100), speed));
+        log.effects(u, 5_000, fx(speed, new Effect("minecraft:fire_resistance", "Fire Resistance", 1, 1000), new Effect("minecraft:strength", "Strength", 1, 60_000)));
+        log.effects(u, 17_600, fx(speed, new Effect("POISON", null, 1, 4_000)));
+        log.add(u, new Hit(20_000, "Lava", "", Hit.Kind.ENVIRONMENT, "lava", 20, 0, 0, 0, 0, 0, 20, 0, false));
+        Recap r = log.onDeath(u, "Steve", "x", 20_000, null);
+        eq("You had Speed II (1:20), Poison (0:04). Fire Resistance ran out 2.4s before you died. Strength was taken away 2.4s before you died.", Effects.line(r));
+        eq("Your Fire Resistance ran out 2.4s before you died.", RecapText.tip(r, true));
+        yes(RecapText.plainText(r, true).contains("Poison (0:04)"), "in the copied text");
+        Recap back = RecapCodec.decode(RecapCodec.encodeDeath(r));
+        eq(Effects.line(r), Effects.line(back));
+        eq(-1, back.effects.get(1).kind());
+        eq("[Speed II, You run faster., 1:20 left]", Effects.lines(back.effects.get(0)).toString());
+        eq(0, log.onDeath(u, "Steve", "x", 21_000, null).effects.size()); // a new life starts empty
+        eq(0, RecapCodec.decode(RecapCodec.encodeDeath(sampleRecap())).effects.size());
+    }
+
+    public static void testEffectNames() {
+        eq("Mining Fatigue III", new Effect("SLOW_DIGGING", null, 3, 5).title());
+        eq("Hero of the Village", new Effect("hero_of_the_village", null, 1, 5).title());
+        eq("Dolphin's Grace", new Effect("minecraft:dolphins_grace", "", 1, 5).title());
+        Effect mod = new Effect("somemod:frost_bite", null, 12, Effect.NO_END);
+        eq("Frost Bite 12", mod.text());
+        eq(0, mod.kind());
+        eq("[Frost Bite 12, No time limit]", Effects.lines(mod).toString());
+        eq("1:00:01", new Effect("speed", null, 1, 3_601_000).time());
+        eq("", new Effect("speed", null, 1, Integer.MAX_VALUE * 50L).time());
+        eq(0, Effects.decode("x").size());
+        eq(0, Effects.decode("a\u001Fb\u001Fc\u001F1\u001F1\u001F0").size());
+    }
+
+    public static void testEffectRowFits() {
+        Recap r = sampleRecap();
+        List<Effect> many = new java.util.ArrayList<Effect>();
+        for (int i = 0; i < 12; i++) many.add(new Effect("minecraft:strength", "Effect number " + i, 1, 60_000));
+        r.effects = many;
+        RecapText.Width w = new RecapText.Width() { @Override public int of(String s) { return s.length() * 6; } };
+        for (int max = 40; max < 3000; max += 7) {
+            List<Effects.Piece> row = Effects.row(r, w, max);
+            Effects.Piece last = row.get(row.size() - 1);
+            yes(row.size() == 1 || last.x + last.width - row.get(0).x <= max, "too wide at " + max);
+            for (int i = 1; i < row.size(); i++) yes(row.get(i).x > row.get(i - 1).x + row.get(i - 1).width, "overlap at " + max);
+            yes(row.size() == 12 || last.text.equals("+" + (12 - (row.size() - 1))), last.text + " at " + max);
+        }
+        eq(12, Effects.row(r, w, 3000).size());
+        r.effects = java.util.Collections.emptyList();
+        eq(0, Effects.row(r, w, 300).size());
+    }
+
+    private static Recap carrying(String type, int hits, Drop... drops) {
+        List<Hit> h = new java.util.ArrayList<Hit>();
+        for (int i = 0; i < hits; i++) h.add(new Hit(i * 1500, "x", "", Hit.Kind.OTHER, type, 5, 0, 0, 0, 0, 0, 5, 20 - 5 * i, i == hits - 1));
+        return new Recap("Steve", "", (hits - 1) * 1500, 10_000, h, null, java.util.Arrays.asList(drops));
+    }
+
+    private static Drop item(String id, String name, int n) { return new Drop(new Gear(Gear.Slot.MAINHAND, "minecraft:" + id, name, 0, 0, null), n, false, ""); }
+
+    public static void testCarriedButNotUsed() {
+        eq("You had a Totem of Undying, but not in your hand.", RecapText.tip(carrying("lava", 3, item("totem_of_undying", "Totem of Undying", 1)), true));
+        yes(!RecapText.tip(carrying("outOfWorld", 3, item("totem_of_undying", "Totem of Undying", 1)), true).contains("Totem"), "a totem doesn't help in the void");
+        eq("You had a Potion of Fire Resistance you didn't drink.", RecapText.tip(carrying("lava", 3, item("potion", "Potion of Fire Resistance", 1)), true));
+        yes(!RecapText.tip(carrying("lava", 3, item("potion", "Potion of Healing", 1)), true).contains("drink"), "another potion");
+        eq("You still had 3 golden apples.", RecapText.tip(carrying("starve", 3, item("golden_apple", "Golden Apple", 3)), true));
+        eq("", Effects.smallTip(carrying("starve", 1, item("golden_apple", "Golden Apple", 3))));
+        Recap poison = carrying("wither", 3, item("milk_bucket", "Milk Bucket", 1));
+        poison.effects = fx(new Effect("wither", null, 1, 5000));
+        eq("You had a Milk Bucket: it takes away Wither.", Effects.smallTip(poison));
+    }
 }

@@ -78,6 +78,9 @@ final class RecapBook {
         String health = v.showHealth ? cut(com.cosmiclogic.deathbreakdown.core.HealthLine.sentence(r, v.hearts), 170) : "";
         if (!health.isEmpty()) pages.add(B(v, Palette.Slot.TITLE, "§6") + "§lYour health§r\n\n§0" + health + "\n\n" + B(v, Palette.Slot.MUTED, "§8") + "/db health shows it as a graph.");
 
+        String effects = v.showEffects ? cut(com.cosmiclogic.deathbreakdown.core.Effects.line(r), 190) : "";
+        if (!effects.isEmpty()) pages.add(B(v, Palette.Slot.TITLE, "§6") + "§lPotion effects§r\n\n§0" + effects);
+
         // The death count goes under the newest page so far if there's room, otherwise on its own page.
         String count = v.showDeathCount ? cut(RecapText.countLine(r), 160) : "";
         if (!count.isEmpty()) {

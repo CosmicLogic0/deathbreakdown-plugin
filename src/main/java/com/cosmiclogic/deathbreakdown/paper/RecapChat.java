@@ -1,5 +1,7 @@
 package com.cosmiclogic.deathbreakdown.paper;
 
+import com.cosmiclogic.deathbreakdown.core.Effect;
+import com.cosmiclogic.deathbreakdown.core.Effects;
 import com.cosmiclogic.deathbreakdown.core.HealthLine;
 import com.cosmiclogic.deathbreakdown.core.Hit;
 import com.cosmiclogic.deathbreakdown.core.DeathFilter;
@@ -48,6 +50,8 @@ final class RecapChat {
         if (!drops.isEmpty()) LogicText.send(p, " " + k(v, Palette.Slot.INFO, "&7") + drops);
         String health = v.showHealth ? safe(HealthLine.sentence(r, v.hearts)) : "";
         if (!health.isEmpty()) LogicText.send(p, " " + k(v, Palette.Slot.INFO, "&7") + health);
+        String effects = v.showEffects ? safe(Effects.line(r)) : "";
+        if (!effects.isEmpty()) LogicText.send(p, " " + k(v, Palette.Slot.INFO, "&7") + effects);
         LogicText.send(p, " " + k(v, Palette.Slot.SUMMARY, "&f") + RecapText.summary(r, v.hearts));
     }
 
@@ -71,6 +75,22 @@ final class RecapChat {
         LogicText.send(p, prefix(v), k(v, Palette.Slot.SUMMARY, "&f") + "Your health before you died:");
         for (HealthLine.Row row : rows) LogicText.send(p, healthRow(row, v));
         LogicText.send(p, " " + k(v, Palette.Slot.INFO, "&7") + safe(HealthLine.sentence(r, v.hearts)));
+    }
+
+    /** "/db effects": one line each, with what it does (1.9.0). */
+    static void sendEffects(Player p, Recap r, RecapConfig v) {
+        if (r.effects.isEmpty()) {
+            LogicText.send(p, prefix(v), "&7You had no potion effects that time.");
+            return;
+        }
+        LogicText.send(p, prefix(v), k(v, Palette.Slot.SUMMARY, "&f") + "Your potion effects when you died:");
+        for (Effect e : r.effects) LogicText.send(p, effectLine(e, v));
+    }
+
+    static String effectLine(Effect e, RecapConfig v) {
+        String color = e.endedMs > 0 ? k(v, Palette.Slot.MUTED, "&8") : e.kind() > 0 ? k(v, Palette.Slot.HEALTH, "&a")
+                : e.kind() < 0 ? k(v, Palette.Slot.DAMAGE, "&c") : k(v, Palette.Slot.SUMMARY, "&f");
+        return " " + color + safe(e.text()) + (e.help().isEmpty() ? "" : "  " + k(v, Palette.Slot.INFO, "&7") + e.help());
     }
 
     static String healthRow(HealthLine.Row row, RecapConfig v) {
@@ -105,6 +125,8 @@ final class RecapChat {
         if (!drops.isEmpty()) b.append("\n").append(k(v, Palette.Slot.INFO, "&7")).append(drops);
         String health = v.showHealth ? safe(HealthLine.sentence(r, v.hearts)) : "";
         if (!health.isEmpty()) b.append("\n").append(k(v, Palette.Slot.INFO, "&7")).append(health);
+        String effects = v.showEffects ? safe(Effects.line(r)) : "";
+        if (!effects.isEmpty()) b.append("\n").append(k(v, Palette.Slot.INFO, "&7")).append(effects);
         boolean header = true;
         for (String s : RecapText.hoverLines(r, v.hearts, HOVER_HITS)) {
             if (s.isEmpty()) { header = true; continue; }

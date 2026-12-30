@@ -9,7 +9,7 @@ description: See exactly what killed you. Every hit from your last 10 seconds, i
 commands:
   deathbreakdown:
     description: Your last death recap. /deathbreakdown help lists everything.
-    usage: /<command> [help|history [cause]|stats|show <n>|items [n]|health [n]|chat|book|copy|settings|player <name>|reload]
+    usage: /<command> [help|history [cause]|stats|show <n>|items [n]|health [n]|effects [n]|chat|book|copy|settings|player <name>|reload]
     aliases: [db]
 permissions:
   deathbreakdown.use:

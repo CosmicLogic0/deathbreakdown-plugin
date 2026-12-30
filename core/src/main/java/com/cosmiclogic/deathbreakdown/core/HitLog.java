@@ -29,6 +29,8 @@ public final class HitLog {
     };
     /** The health of living players in the last seconds, only the changes (1.8.0). */
     private final Map<UUID, Deque<HealthLine.Point>> health = new HashMap<UUID, Deque<HealthLine.Point>>();
+    /** The potion effects of living players, and the ones that ended in the last seconds (1.9.0). */
+    private final Map<UUID, Effects.Watch> effects = new HashMap<UUID, Effects.Watch>();
     private volatile long windowMs;
     private volatile int historySize = 5;
 
@@ -60,6 +62,16 @@ public final class HitLog {
         HealthLine.Point p = new HealthLine.Point(nowMs, hp, gold, food);
         if (q.isEmpty() || !q.peekLast().same(p)) q.addLast(p);
         trim(q, nowMs);
+    }
+
+    /** Called together with {@link #sample}, and right before {@link #onDeath}: the potion effects the player has now. */
+    public synchronized void effects(UUID player, long nowMs, List<Effect> now) {
+        Effects.Watch w = effects.get(player);
+        if (w == null) {
+            if (now.isEmpty()) return;
+            effects.put(player, w = new Effects.Watch());
+        }
+        w.see(nowMs, now, windowMs);
     }
 
     /** Keeps the window, plus the last point before it (what the player had when it began). */
@@ -101,6 +113,8 @@ public final class HitLog {
         if (line != null) trim(line, nowMs);
         r.health = Collections.unmodifiableList(HealthLine.build(line == null ? new ArrayList<HealthLine.Point>()
                 : new ArrayList<HealthLine.Point>(line), hits, nowMs, windowMs));
+        Effects.Watch w = effects.remove(player);
+        if (w != null) r.effects = w.atDeath(nowMs);
         Deque<Recap> h = history.get(player);
         if (h == null) { h = new ArrayDeque<Recap>(); history.put(player, h); }
         h.addLast(r);
@@ -136,13 +150,13 @@ public final class HitLog {
     }
 
     /** Clears a player's live hits (respawn without death, e.g. changing dimension through the End portal). */
-    public synchronized void reset(UUID player) { recent.remove(player); health.remove(player); }
+    public synchronized void reset(UUID player) { recent.remove(player); health.remove(player); effects.remove(player); }
 
     /** A player left: drop their live hits. Their history stays (capped), so /deathbreakdown still works after a relog. */
-    public synchronized void forget(UUID player) { recent.remove(player); health.remove(player); }
+    public synchronized void forget(UUID player) { recent.remove(player); health.remove(player); effects.remove(player); }
 
     /** Forget everything about a player, history too. */
-    public synchronized void forgetAll(UUID player) { recent.remove(player); health.remove(player); history.remove(player); }
+    public synchronized void forgetAll(UUID player) { recent.remove(player); health.remove(player); effects.remove(player); history.remove(player); }
 
     public synchronized int trackedPlayers() { return recent.size(); }
 

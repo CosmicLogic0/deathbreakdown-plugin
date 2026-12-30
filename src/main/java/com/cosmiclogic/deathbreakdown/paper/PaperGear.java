@@ -87,7 +87,9 @@ final class PaperGear {
         try {
             if (it == null || it.getType().name().endsWith("AIR")) return null;
             String type = it.getType().name();
-            String name = it.hasItemMeta() && it.getItemMeta().hasDisplayName() ? it.getItemMeta().getDisplayName() : DamageLabels.pretty(type);
+            String name = it.hasItemMeta() && it.getItemMeta().hasDisplayName() ? it.getItemMeta().getDisplayName() : null;
+            if (name == null && (type.endsWith("POTION") || type.equals("TIPPED_ARROW"))) name = PaperEffects.potionName(type, it.getItemMeta()); // 1.9.0
+            if (name == null) name = DamageLabels.pretty(type);
             List<String> ench = new ArrayList<String>();
             for (Map.Entry<Enchantment, Integer> e : it.getEnchantments().entrySet()) ench.add(enchant(e.getKey(), e.getValue()));
             return new Gear(slot, "minecraft:" + type.toLowerCase(Locale.ROOT), name, it.getDurability(), it.getType().getMaxDurability(), ench);

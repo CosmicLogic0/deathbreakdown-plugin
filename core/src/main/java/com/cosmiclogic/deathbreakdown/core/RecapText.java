@@ -129,7 +129,9 @@ public final class RecapText {
      * One short tip about the death, or "" if nothing stands out: what would have helped (1.6.0), else {@link #fact}.
      */
     public static String tip(Recap r, boolean hearts) {
-        String help = WhatHelps.tip(r, hearts);
+        String help = Effects.tip(r); // 1.9.0: something that ran out too soon, or was carried but not used
+        if (help.isEmpty()) help = WhatHelps.tip(r, hearts);
+        if (help.isEmpty()) help = Effects.smallTip(r);
         return help.isEmpty() ? fact(r) : help;
     }
 
@@ -236,6 +238,8 @@ public final class RecapText {
         if (!fact.isEmpty() && !fact.equals(tip)) b.append(fact).append('\n');
         String health = HealthLine.sentence(r, hearts);
         if (!health.isEmpty()) b.append(health).append('\n');
+        String effects = Effects.line(r);
+        if (!effects.isEmpty()) b.append(effects).append('\n');
         String count = countLine(r);
         if (!count.isEmpty()) b.append(count).append('\n');
         String gear = gearLine(r);
