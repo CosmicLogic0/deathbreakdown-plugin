@@ -2,6 +2,7 @@ package com.cosmiclogic.deathbreakdown.paper;
 
 import com.cosmiclogic.deathbreakdown.core.Effect;
 import com.cosmiclogic.deathbreakdown.core.Effects;
+import com.cosmiclogic.deathbreakdown.core.Fight;
 import com.cosmiclogic.deathbreakdown.core.HealthLine;
 import com.cosmiclogic.deathbreakdown.core.Hit;
 import com.cosmiclogic.deathbreakdown.core.DeathFilter;
@@ -75,6 +76,49 @@ final class RecapChat {
         LogicText.send(p, prefix(v), k(v, Palette.Slot.SUMMARY, "&f") + "Your health before you died:");
         for (HealthLine.Row row : rows) LogicText.send(p, healthRow(row, v));
         LogicText.send(p, " " + k(v, Palette.Slot.INFO, "&7") + safe(HealthLine.sentence(r, v.hearts)));
+    }
+
+    // ---- 1.10.0: while still alive ----
+
+    static String fightLine(Fight.Line l, RecapConfig v) {
+        return (l.kind == Fight.Kind.TITLE || l.kind == Fight.Kind.GOOD ? "" : " ") + k(v, l.kind.slot, l.kind.code) + safe(l.text);
+    }
+
+    /** "/db now" */
+    static void sendFight(Player p, Fight f, RecapConfig v) {
+        List<Fight.Line> lines = f.lines(v.hearts, v.showTip);
+        LogicText.send(p, prefix(v), fightLine(lines.get(0), v));
+        for (Fight.Line l : lines.subList(1, lines.size())) LogicText.send(p, fightLine(l, v));
+    }
+
+    /** "/db close" */
+    static void sendLastCloseCall(Player p, Fight f, com.cosmiclogic.deathbreakdown.core.DeathStats.Counts c, RecapConfig v) {
+        if (f == null) {
+            String all = c.closeLine(v.hearts);
+            LogicText.send(p, prefix(v), "&7No close call since you joined." + (all.isEmpty() ? "" : " " + safe(all)));
+            return;
+        }
+        LogicText.send(p, prefix(v), k(v, Palette.Slot.SUMMARY, "&f") + safe(f.closeCallAgo(System.currentTimeMillis(), v.hearts)));
+        for (Fight.Line l : f.closeLines(v.hearts, v.showTip)) LogicText.send(p, fightLine(l, v));
+    }
+
+    /** One line after getting out with almost no health left, with everything on hover. */
+    static void sendCloseCall(Player p, Fight f, RecapConfig v) {
+        try {
+            p.spigot().sendMessage(closeCall(f, v));
+        } catch (Throwable t) {
+            // No BungeeCord chat API on this server: plain text instead.
+            LogicText.send(p, prefix(v), k(v, Palette.Slot.SUMMARY, "&f") + safe(f.closeCall(v.hearts)) + " " + k(v, Palette.Slot.INFO, "&7") + "(/db close)");
+        }
+    }
+
+    static BaseComponent[] closeCall(Fight f, RecapConfig v) {
+        ComponentBuilder cb = new ComponentBuilder("");
+        cb.append(TextComponent.fromLegacyText(LogicText.color(prefix(v) + " " + k(v, Palette.Slot.SUMMARY, "&f") + safe(f.closeCall(v.hearts)))));
+        TextComponent what = new TextComponent(TextComponent.fromLegacyText(LogicText.color(" " + k(v, Palette.Slot.LINK, "&b") + "[What happened]")));
+        what.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, TextComponent.fromLegacyText(LogicText.color(k(v, Palette.Slot.INFO, "&7") + safe(f.details(v.hearts, v.showTip))))));
+        what.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/deathbreakdown close"));
+        return cb.append(what).create();
     }
 
     /** "/db effects": one line each, with what it does (1.9.0). */

@@ -48,6 +48,8 @@ public final class Option {
         o.add(bool("saveHistory", GENERAL, "Keep after restart", "Keep your last deaths in the world folder so they survive leaving and restarting.", false));
         o.add(bool("chatSummary", GENERAL, "Chat summary", "Post a one-line summary in chat when you die.", false));
         o.add(bool("showTip", GENERAL, "Tip line", "Show one short tip, e.g. \"Fire Protection IV would have stopped 5.2❤ more.\"", false));
+        o.add(bool("closeCalls", GENERAL, "Close calls", "After you get out of a fight with almost no health left: one line in chat that says what nearly killed you.", false));
+        o.add(integer("closeCallHearts", GENERAL, "Close call at", "How many hearts or fewer you must have had left for a close call (1-5).", 1, 5, 1, false));
         o.add(bool("itemsWarning", GENERAL, "Items warning", "Warn above the hotbar when your dropped items have about a minute left.", true));
         o.add(integer("updateTicks", GENERAL, "Update speed", "How often the HUD and death marker update, in ticks (1-40; 20 ticks = 1 second).", 1, 40, 1, true));
         // Recap screen
@@ -238,6 +240,7 @@ public final class Option {
                 if (key.equals("hudScale") || key.equals("soundVolume") || key.endsWith("Opacity")) return label + ": " + v + "%";
                 if (key.equals("markerRange")) return label + ": " + v + " blocks";
                 if (key.equals("updateTicks")) return label + ": every " + v + (v.equals("1") ? " tick" : " ticks");
+                if (key.equals("closeCallHearts")) return label + ": " + v + (v.equals("1") ? " heart" : " hearts");
                 return label + ": " + v;
             case DECIMAL: return label + ": " + v;
             case CHOICE: return label + ": " + v.replace('_', ' ');

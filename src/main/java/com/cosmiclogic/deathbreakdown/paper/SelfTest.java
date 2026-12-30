@@ -126,6 +126,33 @@ final class SelfTest {
             check("Splash Potion of Healing".equals(PaperEffects.potionName("SPLASH_POTION", "INSTANT_HEAL"))
                     && "Arrow of Swiftness".equals(PaperEffects.potionName("TIPPED_ARROW", "LONG_SWIFTNESS")), "potion names");
             report.append("effects ok; ");
+            // 1.10.0: the same for someone still alive, a close call in chat, and the count in the stats file
+            com.cosmiclogic.deathbreakdown.core.HitLog alive = new com.cosmiclogic.deathbreakdown.core.HitLog(10_000);
+            java.util.UUID lucky = java.util.UUID.randomUUID();
+            alive.sample(lucky, now - 5000, 20, 0, 20);
+            alive.add(lucky, new com.cosmiclogic.deathbreakdown.core.Hit(now - 4000, "Zombie", "", com.cosmiclogic.deathbreakdown.core.Hit.Kind.MOB, "x", 9, 3, 0, 0, 0, 0, 6, 14, false));
+            alive.add(lucky, new com.cosmiclogic.deathbreakdown.core.Hit(now - 1000, "Creeper", "", com.cosmiclogic.deathbreakdown.core.Hit.Kind.EXPLOSION, "x", 14, 3, 0, 0, 0, 0, 11, 3, false));
+            java.util.List<com.cosmiclogic.deathbreakdown.core.Fight.Line> live = alive.fight(lucky, now, 3, 0).lines(true, false);
+            check(live.size() == 5 && RecapChat.fightLine(live.get(0), hearts).endsWith("In the last 10 seconds: 2 hits, 8.5\u2764 lost. You have 1.5\u2764 left.")
+                    && RecapChat.fightLine(live.get(1), hearts).endsWith("Creeper: 1 hit, -5.5\u2764") && live.get(4).text.contains("At this pace"), "fight now: " + live);
+            com.cosmiclogic.deathbreakdown.core.Fight closeCall = alive.closeCall(lucky, now + 5000, 4);
+            check(closeCall != null, "close call seen");
+            try {
+                StringBuilder told = new StringBuilder();
+                for (net.md_5.bungee.api.chat.BaseComponent part : RecapChat.closeCall(closeCall, hearts)) told.append(part.toPlainText());
+                check(told.toString().endsWith("Close call! 1.5\u2764 left after Creeper. [What happened]"), "close call = " + told);
+            } catch (NoClassDefFoundError none) {
+                // a server without that chat API gets plain text
+            }
+            com.cosmiclogic.deathbreakdown.core.DeathStats close = new com.cosmiclogic.deathbreakdown.core.DeathStats();
+            close.join(lucky, null, null);
+            close.onCloseCall(lucky, closeCall);
+            check(com.cosmiclogic.deathbreakdown.core.DeathStats.save(plugin.historyDir(), lucky, close.snapshot(lucky)), "close calls saved");
+            close.join(lucky, plugin.historyDir(), null);
+            check("Close calls: 1. The closest: 1.5\u2764 left after Creeper.".equals(close.of(lucky).closeLine(true)), "close calls loaded back");
+            check(com.cosmiclogic.deathbreakdown.core.DeathStats.fileFor(plugin.historyDir(), lucky).delete(), "close call file removed");
+            check(plugin.onTabComplete(out, plugin.getCommand("deathbreakdown"), "db", new String[]{"clo"}).contains("close"), "tab complete close");
+            report.append("close call ok; ");
             check(r.hits.size() == 3 && r.finalBlow().finalBlow, "recap built");
             report.append("recap ok; ");
 

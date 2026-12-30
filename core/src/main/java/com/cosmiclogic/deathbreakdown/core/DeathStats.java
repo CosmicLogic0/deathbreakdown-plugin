@@ -31,6 +31,10 @@ public final class DeathStats {
     /** One player's numbers. */
     public static final class Counts {
         public int total, session;
+        /** Close calls (1.10.0): how many, and the closest one. */
+        public int close;
+        float closest;
+        String closestBy = "";
         final Map<String, Integer> killers = new LinkedHashMap<String, Integer>();
 
         public int by(String killer) {
@@ -51,6 +55,20 @@ public final class DeathStats {
             }
         }
 
+        void addClose(Fight f) {
+            close++;
+            if (close == 1 || closestBy.isEmpty() || f.health < closest) {
+                closest = f.health;
+                closestBy = clean(f.by());
+            }
+        }
+
+        /** "Close calls: 3. The closest: 0.5❤ left after Creeper.", or "" without any. */
+        public String closeLine(boolean hearts) {
+            if (close == 0) return "";
+            return "Close calls: " + close + "." + (closestBy.isEmpty() ? "" : " The closest: " + Fight.closeText(closest, closestBy, hearts));
+        }
+
         /** The most frequent killers, most deaths first. */
         public List<Map.Entry<String, Integer>> top(int n) {
             List<Map.Entry<String, Integer>> all = new ArrayList<Map.Entry<String, Integer>>(killers.entrySet());
@@ -64,7 +82,9 @@ public final class DeathStats {
         }
 
         /** What /db stats says, one entry per chat line. */
-        public List<String> lines() {
+        public List<String> lines() { return lines(true); }
+
+        public List<String> lines(boolean hearts) {
             List<String> out = new ArrayList<String>();
             out.add("Total deaths: " + total);
             out.add("Since you joined: " + session);
@@ -74,11 +94,15 @@ public final class DeathStats {
                 int n = top.get(i).getValue();
                 out.add(" " + (i + 1) + ". " + top.get(i).getKey() + ": " + n + (n == 1 ? " death" : " deaths"));
             }
+            if (close > 0) out.add(closeLine(hearts));
             return out;
         }
 
         String encode() {
-            StringBuilder b = new StringBuilder(HEADER).append('\t').append(total).append('\n');
+            StringBuilder b = new StringBuilder(HEADER).append('\t').append(total);
+            // 1.10.0; older versions only read the first number of this line
+            if (close > 0) b.append('\t').append(close).append('\t').append(Math.round(closest * 100)).append('\t').append(closestBy);
+            b.append('\n');
             for (Map.Entry<String, Integer> e : killers.entrySet()) b.append(e.getValue()).append('\t').append(e.getKey()).append('\n');
             return b.toString();
         }
@@ -100,6 +124,11 @@ public final class DeathStats {
                 sum += n;
             }
             c.total = Math.max(number(top[1]), sum);
+            if (top.length >= 5) {
+                c.close = number(top[2]);
+                c.closest = number(top[3]) / 100F;
+                c.closestBy = clean(top[4]);
+            }
             return c;
         }
 
@@ -148,6 +177,9 @@ public final class DeathStats {
         r.sessionDeaths = c.session;
         r.killerDeaths = c.by(killer(r));
     }
+
+    /** Counts a close call (1.10.0). */
+    public synchronized void onCloseCall(UUID player, Fight f) { of(player).addClose(f); }
 
     public synchronized Counts of(UUID player) {
         Counts c = players.get(player);

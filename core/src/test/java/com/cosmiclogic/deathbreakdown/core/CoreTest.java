@@ -1065,4 +1065,112 @@ public final class CoreTest {
         poison.effects = fx(new Effect("wither", null, 1, 5000));
         eq("You had a Milk Bucket: it takes away Wither.", Effects.smallTip(poison));
     }
+
+    // ---- 1.10.0: /db now and close calls ----
+
+    private static Hit mobHit(long t, String who, float dealt, float left) {
+        return new Hit(t, who, "", Hit.Kind.MOB, "minecraft:mob_attack", dealt + 3, 3, 0, 0, 0, 0, dealt, left, false);
+    }
+
+    public static void testFightNow() {
+        HitLog log = new HitLog(10_000);
+        UUID u = UUID.randomUUID();
+        eq("[Nothing hurt you in the last 10 seconds. You have 10❤.]", log.fight(u, 5000, 20, 0).lines(true, true).toString());
+        log.sample(u, 0, 20, 0, 20);
+        log.add(u, mobHit(1000, "Zombie", 6, 14));
+        log.sample(u, 1100, 14, 0, 20);
+        log.sample(u, 2000, 16, 0, 20);
+        log.add(u, mobHit(3000, "Skeleton", 4, 12));
+        log.add(u, mobHit(4000, "Zombie", 4, 8));
+        log.sample(u, 4100, 8, 0, 20);
+        log.effects(u, 4100, fx(new Effect("minecraft:strength", null, 2, 80_000)));
+        Fight f = log.fight(u, 5000, 8, 0);
+        eq(2f, f.healed());
+        eq(14f, f.taken());
+        List<String> l = new java.util.ArrayList<String>();
+        for (Fight.Line x : f.lines(true, false)) l.add(x.kind + " " + x.text);
+        eq("[TITLE In the last 10 seconds: 3 hits, 7❤ lost, 1❤ healed. You have 4❤ left., HIT Zombie: 2 hits, -5❤, HIT Skeleton: 1 hit, -2❤, "
+                + "INFO Stopped: armor 4.5❤., INFO You have Strength II (1:20)., WARNING At this pace you have about 3 seconds left.]", l.toString());
+        eq("", log.fight(u, 7500, 8, 0).pace()); // nothing for a while
+        eq(3, log.fight(u, 5000, 8, 0).data.hits.size()); // looking changes nothing
+        eq(1, log.fight(u, 13_500, 20, 0).data.hits.size()); // only the window
+        eq(0, log.fight(u, 14_500, 20, 0).data.hits.size());
+        yes(log.last(u) == null, "looking is not a death");
+        eq(3, log.onDeath(u, "Steve", "x", 5000, null).hits.size());
+    }
+
+    public static void testFightNumbers() {
+        HitLog log = new HitLog(10_000);
+        UUID u = UUID.randomUUID();
+        for (int i = 0; i < 6; i++) log.add(u, mobHit(1000 + i * 100, "Mob " + i, 1 + i * 0.1F, 19 - i));
+        log.add(u, new Hit(1700, "Steve", "", Hit.Kind.PLAYER, "x", 7, 0, 0, 0, 0, 7, 0, 13, false));
+        List<Fight.Line> l = log.fight(u, 1700, 13.333334F, 4).lines(true, true);
+        yes(l.get(0).text.endsWith("You have 6.7❤ + 2❤ gold left."), l.get(0).text);
+        eq("Mob 5: 1 hit, -0.8❤", l.get(1).text);
+        eq("and 3 more: -1.1❤", l.get(5).text);
+        yes(l.get(6).text.contains("shield 3.5❤"), l.get(6).text);
+        yes(log.fight(u, 1700, 0.05F, 0).lines(true, true).get(0).text.endsWith("You have 0.1❤ left."), "never 0 for someone alive");
+        yes(log.fight(u, 1700, 13, 0).lines(false, true).get(0).text.endsWith("You have 13 left."), "points");
+    }
+
+    public static void testCloseCall() {
+        HitLog log = new HitLog(10_000);
+        UUID u = UUID.randomUUID();
+        log.sample(u, 0, 20, 0, 20);
+        log.add(u, mobHit(1000, "Zombie", 8, 12));
+        log.add(u, mobHit(2000, "Creeper", 10, 2));
+        log.sample(u, 2100, 2, 0, 20);
+        yes(log.closeCall(u, 6900, 4) == null, "the fight is not over yet");
+        log.add(u, mobHit(6950, "Zombie", 2, 3)); // healed a little, hit again: still the same fight
+        yes(log.closeCall(u, 11_000, 4) == null, "still fighting");
+        Fight f = log.closeCall(u, 11_950, 4);
+        eq("Close call! 1❤ left after Creeper.", f.closeCall(true));
+        eq("Close call! 2 left after Creeper.", f.closeCall(false));
+        eq("In 10 seconds: 2 hits, 9❤ lost. You had 1❤ left.\nCreeper: 1 hit, -5❤\nZombie: 1 hit, -4❤\nStopped: armor 3❤.", f.details(true, false));
+        eq("Your last close call, 9 s ago: 1❤ left after Creeper.".replace("9 s ago", "just now"), f.closeCallAgo(11_000, true));
+        yes(log.closeCall(u, 12_000, 4) == null, "only once");
+        yes(log.lastCloseCall(u) == f, "kept for /db close");
+        log.add(u, mobHit(20_000, "Zombie", 2, 2));
+        yes(log.closeCall(u, 26_000, 4) == null, "at most one a minute");
+        log.add(u, mobHit(90_000, "Zombie", 2, 5));
+        yes(log.closeCall(u, 96_000, 4) == null, "2.5 hearts is not close with the setting at 2");
+        log.add(u, mobHit(100_000, "Zombie", 2, 5));
+        eq("Close call! 2.5❤ left after Zombie.", log.closeCall(u, 106_000, 10).closeCall(true));
+        log.add(u, mobHit(200_000, "Zombie", 2, 1));
+        yes(log.closeCall(u, 206_000, new RecapConfig().closePoints()) != null, "on by default");
+        RecapConfig off = new RecapConfig();
+        off.closeCalls = false;
+        log.add(u, mobHit(300_000, "Zombie", 2, 1));
+        yes(log.closeCall(u, 306_000, off.closePoints()) == null, "turned off");
+        log.add(u, mobHit(400_000, "Zombie", 2, 1));
+        log.onDeath(u, "Steve", "x", 401_000, null);
+        yes(log.closeCall(u, 406_000, 4) == null, "a death is not a close call");
+        log.add(u, mobHit(500_000, "Creeper", 30, 0)); // a totem
+        eq("Close call! A hit by Creeper should have killed you.", log.closeCall(u, 506_000, 4).closeCall(true));
+        log.add(u, new Hit(600_000, "Zombie", "", Hit.Kind.MOB, "x", 5, 0, 0, 0, 0, 5, 0, 1, false));
+        yes(log.closeCall(u, 606_000, 4) == null, "a blocked hit is not a close call");
+        log.forget(u);
+        yes(log.lastCloseCall(u) == null, "gone when they leave");
+    }
+
+    public static void testCloseCallStats() {
+        DeathStats.Counts c = new DeathStats.Counts();
+        eq("", c.closeLine(true));
+        yes(!c.encode().split("\n")[0].contains("\t0\t"), "nothing new in the file without a close call");
+        HitLog log = new HitLog(10_000);
+        UUID u = UUID.randomUUID();
+        float[] left = {3, 1, 2};
+        for (int i = 0; i < 3; i++) {
+            log.add(u, mobHit(100_000 * (i + 1), "Mob " + i, 5, left[i]));
+            c.addClose(log.closeCall(u, 100_000 * (i + 1) + 6000, 4));
+        }
+        eq("Close calls: 3. The closest: 0.5❤ left after Mob 1.", c.closeLine(true));
+        c.total = 7;
+        DeathStats.Counts back = DeathStats.Counts.decode(c.encode());
+        eq(7, back.total);
+        eq(c.closeLine(false), back.closeLine(false));
+        yes(back.lines().contains(c.closeLine(true)), back.lines().toString());
+        eq(0, DeathStats.Counts.decode("DS1\t4\n4\tLava\n").close); // a file from before 1.10.0
+        eq(4, DeathStats.Counts.decode("DS1\t4\tx\ty\t\n4\tLava\n").total);
+    }
 }

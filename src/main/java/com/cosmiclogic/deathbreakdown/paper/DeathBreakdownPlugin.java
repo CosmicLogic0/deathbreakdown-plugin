@@ -88,16 +88,24 @@ public final class DeathBreakdownPlugin extends JavaPlugin implements Listener {
     }
 
     private void sample(Player p, long now) {
-        float gold = 0;
-        if (GOLD != null) {
-            try {
-                gold = ((Number) GOLD.invoke(p)).floatValue();
-            } catch (Throwable t) {
-                // shown without gold hearts
-            }
-        }
-        hits.sample(p.getUniqueId(), now, (float) p.getHealth(), gold, p.getFoodLevel());
+        hits.sample(p.getUniqueId(), now, (float) p.getHealth(), gold(p), p.getFoodLevel());
         hits.effects(p.getUniqueId(), now, PaperEffects.read(p.getActivePotionEffects()));
+        RecapConfig v = settings.of(p.getUniqueId());
+        com.cosmiclogic.deathbreakdown.core.Fight f = hits.closeCall(p.getUniqueId(), now, v.closePoints());
+        if (f == null) return;
+        stats.onCloseCall(p.getUniqueId(), f); // 1.10.0: got out with almost no health left
+        saveHistory(p.getUniqueId());
+        RecapChat.sendCloseCall(p, f, v);
+    }
+
+    /** Gold hearts, 0 where the server can't tell. */
+    private static float gold(Player p) {
+        if (GOLD == null) return 0;
+        try {
+            return ((Number) GOLD.invoke(p)).floatValue();
+        } catch (Throwable t) {
+            return 0; // shown without gold hearts
+        }
     }
 
     /** True if version {@code have} (like "0.2.0" or "0.2.1-SNAPSHOT") is at least {@code need}. */
@@ -130,6 +138,8 @@ public final class DeathBreakdownPlugin extends JavaPlugin implements Listener {
         v.showEffects = c.getBoolean("show.effects", true);
         v.showDeathCount = c.getBoolean("show.death-count", true);
         v.showTip = c.getBoolean("show-tip", true);
+        v.closeCalls = c.getBoolean("close-calls", true);
+        v.closeCallHearts = range(c, "close-call-hearts", 2, 1, 5);
         v.historySize = range(c, "history-size", 5, 1, 20);
         v.saveHistory = c.getBoolean("save-history", true);
         // 1.2.0: what players start with for the new settings, and the limits on what they can pick.
@@ -353,9 +363,19 @@ public final class DeathBreakdownPlugin extends JavaPlugin implements Listener {
         if (!(sender instanceof Player)) { LogicText.send(sender, prefix(sender), "Only players have a death recap. Try /" + label + " player <name>."); return true; }
         Player p = (Player) sender;
         RecapConfig view = settings.of(p.getUniqueId());
+        if (sub.equals("now") && !p.isDead()) { // 1.10.0: the last seconds of someone still alive
+            long now = System.currentTimeMillis();
+            sample(p, now);
+            RecapChat.sendFight(p, hits.fight(p.getUniqueId(), now, (float) p.getHealth(), gold(p)), view);
+            return true;
+        }
+        if (sub.equals("close")) {
+            RecapChat.sendLastCloseCall(p, hits.lastCloseCall(p.getUniqueId()), stats.of(p.getUniqueId()), view);
+            return true;
+        }
         if (sub.equals("stats")) {
             LogicText.send(p, prefix(p), "&fYour deaths");
-            for (String line : stats.of(p.getUniqueId()).lines()) {
+            for (String line : stats.of(p.getUniqueId()).lines(view.hearts)) {
                 LogicText.send(p, " " + PaperColors.col(view, com.cosmiclogic.deathbreakdown.core.Palette.Slot.INFO, "&7") + line.trim());
             }
             return true;
@@ -396,7 +416,7 @@ public final class DeathBreakdownPlugin extends JavaPlugin implements Listener {
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         List<String> all = new ArrayList<String>();
         if (args.length == 1) {
-            java.util.Collections.addAll(all, "help", "history", "show", "items", "health", "effects", "stats", "chat", "book", "copy");
+            java.util.Collections.addAll(all, "help", "history", "show", "items", "health", "effects", "now", "close", "stats", "chat", "book", "copy");
             if (sender.hasPermission("deathbreakdown.settings")) all.add("settings");
             if (sender.hasPermission("deathbreakdown.others")) all.add("player");
             if (sender.hasPermission("deathbreakdown.reload")) all.add("reload");
@@ -434,7 +454,9 @@ public final class DeathBreakdownPlugin extends JavaPlugin implements Listener {
         LogicText.send(s, " &b" + c + " items &7- everything you dropped when you died (add a number for an older death)");
         LogicText.send(s, " &b" + c + " health &7- how your health went up and down before you died (add a number for an older death)");
         LogicText.send(s, " &b" + c + " effects &7- the potion effects you had when you died, and the ones that had just run out");
-        LogicText.send(s, " &b" + c + " stats &7- how often you died, and what killed you the most");
+        LogicText.send(s, " &b" + c + " now &7- while you're alive: what just hit you, what your gear stopped and how long you'd last");
+        LogicText.send(s, " &b" + c + " close &7- your last close call again");
+        LogicText.send(s, " &b" + c + " stats &7- how often you died, what killed you the most, and your close calls");
         LogicText.send(s, " &b" + c + " copy &7- copy your last recap as text");
         if (s.hasPermission("deathbreakdown.settings")) LogicText.send(s, " &b" + c + " settings &7- your colors, death marker, action bar and sound");
         if (s.hasPermission("deathbreakdown.others")) LogicText.send(s, " &b" + c + " player <name> &7- another player's last recap");

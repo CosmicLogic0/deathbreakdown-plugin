@@ -67,11 +67,17 @@ public final class RecapConfig {
     public boolean showDrops = true;      // the list of what you dropped
     public boolean showHealth = true;     // how your health went up and down (1.8.0)
     public boolean showEffects = true;    // the potion effects you had (1.9.0)
+    // Added in 1.10.0
+    public boolean closeCalls = true;     // a line in chat after getting out of a fight with almost no health
+    public int closeCallHearts = 2;       // how little is "almost no health" (1-5 hearts)
     // Added in 1.4.0
     public boolean showDeathCount = true; // "Death number 12, 3 since you joined."
 
     /** What was wrong with the file when it was loaded (empty if nothing). Shown in the log and by /deathbreakdown reload. */
     public final List<String> problems = new ArrayList<String>();
+
+    /** The most health points left that count as a close call; -1 = turned off. */
+    public float closePoints() { return closeCalls ? closeCallHearts * 2F : -1; }
 
     public long windowMs() { return windowSeconds * 1000L; }
 

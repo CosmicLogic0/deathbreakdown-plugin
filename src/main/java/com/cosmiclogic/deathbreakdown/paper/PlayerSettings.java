@@ -41,7 +41,7 @@ final class PlayerSettings {
 
     static {
         List<String> keys = new ArrayList<String>(Arrays.asList("hearts", "showTip", "showArmor", "showEnchants", "showOther",
-                "showHealthLeft", "showGear", "showDrops", "showHealth", "showEffects", "showDeathCount", "itemsWarning", "updateTicks", "colorPreset"));
+                "showHealthLeft", "showGear", "showDrops", "showHealth", "showEffects", "showDeathCount", "closeCalls", "closeCallHearts", "itemsWarning", "updateTicks", "colorPreset"));
         for (Palette.Slot s : SLOTS) keys.add(s.key());
         keys.addAll(Arrays.asList("markerStyle", "markerParticle", "markerSize", "markerSpacing", "markerMinutes", "markerRange",
                 "markerUntilReached", "hudEnabled", "hudShowKiller", "hudShowDistance", "hudShowTime", "hudShowCoords", "hudShowItems",

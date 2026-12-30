@@ -40,6 +40,11 @@ public final class HealthLine {
 
     /** Samples and hits as one line from the start of the window to the death, ending at 0. */
     static List<Point> build(List<Point> samples, List<Hit> hits, long deathMs, long windowMs) {
+        return build(samples, hits, deathMs, windowMs, 0, 0);
+    }
+
+    /** The same for someone who still has {@code endHealth} (1.10.0). */
+    static List<Point> build(List<Point> samples, List<Hit> hits, long deathMs, long windowMs, float endHealth, float endGold) {
         List<Point> out = new ArrayList<Point>();
         long from = deathMs - windowMs;
         // the last sample before the window is what the player had when it began
@@ -58,7 +63,7 @@ public final class HealthLine {
             @Override public int compare(Point a, Point b) { return a.timeMs < b.timeMs ? -1 : a.timeMs == b.timeMs ? 0 : 1; }
         });
         Point end = out.get(out.size() - 1);
-        out.add(new Point(Math.max(deathMs, end.timeMs), 0, 0, end.food));
+        out.add(new Point(Math.max(deathMs, end.timeMs), endHealth, endGold, end.food));
         List<Point> tidy = new ArrayList<Point>();
         for (Point p : out) {
             int n = tidy.size();

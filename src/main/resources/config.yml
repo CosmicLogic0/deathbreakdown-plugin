@@ -32,6 +32,12 @@ show:
 # Show one short tip under the summary, e.g. "Lava did 89% of the damage." (added in 1.1.0)
 show-tip: true
 
+# After a player gets out of a fight with almost no health: one line that says what nearly killed them, at most one a
+# minute. Only they see it. /db close shows it again. (added in 1.10.0)
+close-calls: true
+# how many hearts or fewer they must have had left (1-5)
+close-call-hearts: 2
+
 # How many of each player's last deaths to keep (1-20). /db history lists them. (added in 1.1.0)
 history-size: 5
 
