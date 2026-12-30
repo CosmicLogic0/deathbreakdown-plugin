@@ -68,7 +68,8 @@ public final class HealthLine {
         for (Point p : out) {
             int n = tidy.size();
             if (n > 0 && tidy.get(n - 1).same(p)) continue;
-            if (n > 0 && tidy.get(n - 1).timeMs == p.timeMs) tidy.remove(n - 1);
+            // two points of the same moment: the last one counts, unless the player was healed and hit in that moment
+            if (n > 0 && tidy.get(n - 1).timeMs == p.timeMs && !(n > 1 && tidy.get(n - 1).health > Math.max(p.health, tidy.get(n - 2).health))) tidy.remove(n - 1);
             tidy.add(p);
         }
         return tidy.size() > MAX_POINTS ? new ArrayList<Point>(tidy.subList(tidy.size() - MAX_POINTS, tidy.size())) : tidy;
