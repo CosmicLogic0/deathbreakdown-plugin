@@ -1,5 +1,6 @@
 package com.cosmiclogic.deathbreakdown.paper;
 
+import com.cosmiclogic.deathbreakdown.core.HealthLine;
 import com.cosmiclogic.deathbreakdown.core.Hit;
 import com.cosmiclogic.deathbreakdown.core.DeathFilter;
 import com.cosmiclogic.deathbreakdown.core.Palette;
@@ -45,6 +46,8 @@ final class RecapChat {
         if (!gear.isEmpty()) LogicText.send(p, " " + k(v, Palette.Slot.INFO, "&7") + gear);
         String drops = v.showDrops ? safe(RecapText.dropsLine(r, RecapText.HOVER_DROPS)) : "";
         if (!drops.isEmpty()) LogicText.send(p, " " + k(v, Palette.Slot.INFO, "&7") + drops);
+        String health = v.showHealth ? safe(HealthLine.sentence(r, v.hearts)) : "";
+        if (!health.isEmpty()) LogicText.send(p, " " + k(v, Palette.Slot.INFO, "&7") + health);
         LogicText.send(p, " " + k(v, Palette.Slot.SUMMARY, "&f") + RecapText.summary(r, v.hearts));
     }
 
@@ -56,6 +59,23 @@ final class RecapChat {
         String line = safe(RecapText.dropsLine(r, Integer.MAX_VALUE));
         LogicText.send(p, prefix(v), line.isEmpty() ? "&7You didn't drop anything that time." : k(v, Palette.Slot.SUMMARY, "&f") + line);
         if (!left.isEmpty()) LogicText.send(p, " " + k(v, Palette.Slot.TIP, "&e") + "On the ground: " + left + ".");
+    }
+
+    /** "/db health": the health graph in chat, one row a second (1.8.0). */
+    static void sendHealth(Player p, Recap r, RecapConfig v) {
+        List<HealthLine.Row> rows = HealthLine.rows(r, v.hearts);
+        if (rows.isEmpty()) {
+            LogicText.send(p, prefix(v), "&7That death is from before Death Breakdown 1.8.0, so its health wasn't saved.");
+            return;
+        }
+        LogicText.send(p, prefix(v), k(v, Palette.Slot.SUMMARY, "&f") + "Your health before you died:");
+        for (HealthLine.Row row : rows) LogicText.send(p, healthRow(row, v));
+        LogicText.send(p, " " + k(v, Palette.Slot.INFO, "&7") + safe(HealthLine.sentence(r, v.hearts)));
+    }
+
+    static String healthRow(HealthLine.Row row, RecapConfig v) {
+        return " " + k(v, Palette.Slot.DAMAGE, "&c") + row.bar() + "&8" + row.empty() + " " + k(v, Palette.Slot.TIME, "&7") + row.time + "  "
+                + k(v, Palette.Slot.SUMMARY, "&f") + row.amount(v.hearts) + (row.events.isEmpty() ? "" : "  " + k(v, Palette.Slot.TIP, "&e") + safe(row.events));
     }
 
     static String line(Hit h, Recap r, RecapConfig v) {
@@ -83,6 +103,8 @@ final class RecapChat {
         if (!gear.isEmpty()) b.append("\n").append(k(v, Palette.Slot.INFO, "&7")).append(gear);
         String drops = v.showDrops ? safe(RecapText.dropsLine(r, RecapText.HOVER_DROPS)) : "";
         if (!drops.isEmpty()) b.append("\n").append(k(v, Palette.Slot.INFO, "&7")).append(drops);
+        String health = v.showHealth ? safe(HealthLine.sentence(r, v.hearts)) : "";
+        if (!health.isEmpty()) b.append("\n").append(k(v, Palette.Slot.INFO, "&7")).append(health);
         boolean header = true;
         for (String s : RecapText.hoverLines(r, v.hearts, HOVER_HITS)) {
             if (s.isEmpty()) { header = true; continue; }

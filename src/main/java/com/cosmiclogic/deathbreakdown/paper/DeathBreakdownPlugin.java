@@ -65,9 +65,38 @@ public final class DeathBreakdownPlugin extends JavaPlugin implements Listener {
         loadSettings();
         Bukkit.getPluginManager().registerEvents(this, this);
         Bukkit.getScheduler().runTaskTimer(this, marker, 1L, 1L);
+        Bukkit.getScheduler().runTaskTimer(this, new Runnable() { // ten times a second: healing shows in the recap too (1.8.0)
+            @Override public void run() {
+                long now = System.currentTimeMillis();
+                for (Player p : Bukkit.getOnlinePlayers()) if (!p.isDead()) sample(p, now);
+            }
+        }, 1L, 2L);
         for (Player p : Bukkit.getOnlinePlayers()) loadHistory(p.getUniqueId()); // after /reload
         getLogger().info("Death Breakdown (Paper) " + getDescription().getVersion() + " running on Minecraft "
                 + LogicVersion.current() + " (damage parts: " + PaperDamage.mode() + ", LogicLib " + libVersion + ")");
+    }
+
+    private static final java.lang.reflect.Method GOLD = goldMethod();
+
+    /** Player.getAbsorptionAmount (gold hearts); servers before Minecraft 1.15 don't have it. */
+    private static java.lang.reflect.Method goldMethod() {
+        try {
+            return Player.class.getMethod("getAbsorptionAmount");
+        } catch (Throwable old) {
+            return null;
+        }
+    }
+
+    private void sample(Player p, long now) {
+        float gold = 0;
+        if (GOLD != null) {
+            try {
+                gold = ((Number) GOLD.invoke(p)).floatValue();
+            } catch (Throwable t) {
+                // shown without gold hearts
+            }
+        }
+        hits.sample(p.getUniqueId(), now, (float) p.getHealth(), gold, p.getFoodLevel());
     }
 
     /** True if version {@code have} (like "0.2.0" or "0.2.1-SNAPSHOT") is at least {@code need}. */
@@ -96,6 +125,7 @@ public final class DeathBreakdownPlugin extends JavaPlugin implements Listener {
         v.showHealthLeft = c.getBoolean("show.health-left", true);
         v.showGear = c.getBoolean("show.gear", true);
         v.showDrops = c.getBoolean("show.drops", true);
+        v.showHealth = c.getBoolean("show.health", true);
         v.showDeathCount = c.getBoolean("show.death-count", true);
         v.showTip = c.getBoolean("show-tip", true);
         v.historySize = range(c, "history-size", 5, 1, 20);
@@ -331,7 +361,7 @@ public final class DeathBreakdownPlugin extends JavaPlugin implements Listener {
         if (history.isEmpty()) { LogicText.send(p, prefix(p), "&7No death recap yet. It appears here after you die (/" + label + " help)."); return true; }
         Recap r = history.get(history.size() - 1);
         if (sub.equals("history")) { RecapChat.sendHistory(p, history, view, join(args, args.length)); return true; }
-        if (sub.equals("show") || sub.equals("items")) {
+        if (sub.equals("show") || sub.equals("items") || sub.equals("health")) {
             int n = 1;
             try { n = Integer.parseInt(args.length > 1 ? args[1] : "1"); } catch (NumberFormatException ignored) {}
             if (n < 1 || n > history.size()) {
@@ -340,6 +370,7 @@ public final class DeathBreakdownPlugin extends JavaPlugin implements Listener {
             }
             r = history.get(history.size() - n);
             if (sub.equals("items")) RecapChat.sendItems(p, r, view, marker.itemsLeft(p.getUniqueId(), r));
+            else if (sub.equals("health")) RecapChat.sendHealth(p, r, view);
             else if (!openBook(p, r)) RecapChat.sendFull(p, r, view);
             return true;
         }
@@ -361,7 +392,7 @@ public final class DeathBreakdownPlugin extends JavaPlugin implements Listener {
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         List<String> all = new ArrayList<String>();
         if (args.length == 1) {
-            java.util.Collections.addAll(all, "help", "history", "show", "items", "stats", "chat", "book", "copy");
+            java.util.Collections.addAll(all, "help", "history", "show", "items", "health", "stats", "chat", "book", "copy");
             if (sender.hasPermission("deathbreakdown.settings")) all.add("settings");
             if (sender.hasPermission("deathbreakdown.others")) all.add("player");
             if (sender.hasPermission("deathbreakdown.reload")) all.add("reload");
@@ -397,6 +428,7 @@ public final class DeathBreakdownPlugin extends JavaPlugin implements Listener {
         LogicText.send(s, " &b" + c + " history <cause> &7- only those deaths, like " + c + " history creeper");
         LogicText.send(s, " &b" + c + " show <number> &7- open one from the history (1 = newest)");
         LogicText.send(s, " &b" + c + " items &7- everything you dropped when you died (add a number for an older death)");
+        LogicText.send(s, " &b" + c + " health &7- how your health went up and down before you died (add a number for an older death)");
         LogicText.send(s, " &b" + c + " stats &7- how often you died, and what killed you the most");
         LogicText.send(s, " &b" + c + " copy &7- copy your last recap as text");
         if (s.hasPermission("deathbreakdown.settings")) LogicText.send(s, " &b" + c + " settings &7- your colors, death marker, action bar and sound");

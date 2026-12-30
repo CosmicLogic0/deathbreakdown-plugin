@@ -60,6 +60,7 @@ public final class Option {
         o.add(bool("showSummary", RECAP, "Summary line", "Show the one-line summary above the table.", true));
         o.add(bool("showGear", RECAP, "Gear", "Show the armor you wore and what you held when you died.", false));
         o.add(bool("showDrops", RECAP, "Items you dropped", "List everything you dropped: the Items button, and a line in chat and in the copied text.", false));
+        o.add(bool("showHealth", RECAP, "Health graph", "How your health went up and down before you died: the Health button, and a line in chat and in the copied text.", false));
         o.add(bool("showDeathCount", RECAP, "Death count", "Show which death this was and how often this killer got you.", false));
         o.add(bool("showLegend", RECAP, "Legend", "Explain the Armor, Enchants and Other columns under the table.", true));
         o.add(bool("compact", RECAP, "Compact mode", "Tighter rows, no death message, tip, count, gear or legend: more hits fit.", true));

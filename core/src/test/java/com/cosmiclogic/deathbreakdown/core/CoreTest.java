@@ -891,4 +891,102 @@ public final class CoreTest {
         c.hudShowItems = false;
         eq(3, s.hudLines(c, 5, "", now).size());
     }
+
+    private static Hit hurt(long t, String by, float dealt, float left) {
+        return new Hit(t, by, "", Hit.Kind.MOB, "minecraft:mob_attack", dealt, 0, 0, 0, 0, 0, dealt, left, false);
+    }
+
+    public static void testHealthLine() {
+        java.util.UUID u = java.util.UUID.randomUUID();
+        HitLog log = new HitLog(10_000);
+        long d = 1_000_000L;
+        for (long t = d - 60_000; t < d - 6000; t += 100) log.sample(u, t, 20, 0, 20);
+        log.add(u, hurt(d - 6000, "Zombie", 6, 14));
+        log.sample(u, d - 5950, 14, 0, 20);
+        log.sample(u, d - 4000, 15, 0, 20);
+        log.sample(u, d - 3000, 17, 0, 20);
+        log.add(u, hurt(d - 2500, "Zombie", 6, 11));
+        log.sample(u, d - 2450, 11.2F, 0, 19); // the formulas are never exact: that isn't healing
+        log.add(u, hurt(d - 1, "Creeper", 11, 0));
+        Recap r = log.onDeath(u, "Steve", "Steve was blown up by Creeper", d, null);
+        eq(3F, HealthLine.healed(r.health));
+        eq(20F, r.health.get(0).health);
+        eq(d - 10_000, r.health.get(0).timeMs);
+        eq(0F, r.health.get(r.health.size() - 1).health);
+        eq("From 10❤ to 0 in 6.0 seconds. You got 1.5❤ back on the way.", HealthLine.sentence(r, true));
+        List<HealthLine.Row> rows = HealthLine.rows(r, true);
+        eq("-7s ██████████ 10❤", rows.get(0).text(true));
+        eq("-6s ███████░░░ 7❤  Zombie -3❤", rows.get(1).text(true));
+        eq("-3s █████████░ 8.5❤  healed 1❤", rows.get(4).text(true));
+        eq("0s ░░░░░░░░░░ 0❤  Creeper -5.5❤", rows.get(rows.size() - 1).text(true));
+        eq("[4.5s before: 7❤, Food: 10 of 10]", HealthLine.moment(r, d - 4500, true).toString());
+        Recap b = RecapCodec.decode(RecapCodec.encodeDeath(r));
+        eq(HealthLine.rows(r, true).get(4).text(true), HealthLine.rows(b, true).get(4).text(true));
+        eq(HealthLine.sentence(r, true), HealthLine.sentence(b, true));
+        eq(r.hits.size(), b.hits.size());
+        yes(RecapText.plainText(b, true).contains("in 6.0 seconds"), "in the copied text");
+        // the next life starts with a new line
+        log.add(u, hurt(d + 500, "Lava", 20, 0));
+        eq("From 10❤ to 0 in one hit.", HealthLine.sentence(log.onDeath(u, "Steve", "", d + 500, null), true));
+    }
+
+    public static void testHealthHungryAndGold() {
+        java.util.UUID u = java.util.UUID.randomUUID();
+        HitLog log = new HitLog(10_000);
+        long d = 5_000_000L;
+        log.sample(u, d - 5000, 20, 4, 11);
+        log.add(u, new Hit(d - 4000, "Husk", "", Hit.Kind.MOB, "x", 8, 0, 0, 0, 4, 0, 4, 16, false));
+        log.sample(u, d - 3900, 16, 0, 11);
+        log.add(u, hurt(d, "Husk", 16, 0));
+        Recap r = log.onDeath(u, "Steve", "", d, null);
+        eq("From 10❤ and 2❤ gold to 0 in 4.0 seconds. Too hungry to heal: food was at 5.5 of 10, healing starts at 9.", HealthLine.sentence(r, true));
+        eq(24F, HealthLine.top(r.health));
+        eq("-5s ████████░░ 10❤ + 2❤ gold", HealthLine.rows(r, true).get(0).text(true));
+        yes(HealthLine.moment(r, d - 100, true).get(1).contains("too hungry"), "hover says hungry");
+    }
+
+    public static void testHealthGraph() {
+        java.util.UUID u = java.util.UUID.randomUUID();
+        HitLog log = new HitLog(10_000);
+        long d = 5_000_000L;
+        log.sample(u, d - 20_000, 20, 4, 20);
+        log.add(u, hurt(d - 5000, "Husk", 10, 10));
+        log.sample(u, d - 3000, 13, 0, 20);
+        log.add(u, hurt(d, "Husk", 13, 0));
+        final Recap r = log.onDeath(u, "Steve", "", d, null);
+        final int[] n = new int[3];
+        HealthGraph.Pen pen = new HealthGraph.Pen() {
+            @Override public void fill(int x0, int y0, int x1, int y1, int argb) {
+                yes(x0 >= 49 && x1 <= 251 && y0 >= 47 && y1 <= 151 && x1 > x0 && y1 > y0, "outside: " + x0 + " " + y0 + " " + x1 + " " + y1);
+                n[0]++;
+                if (argb == 0xFF55FF55) n[1]++;
+            }
+            @Override public void text(String s, int x, int y, int rgb) { n[2]++; yes(x > 0 && x + width(s) <= 250, s + " at " + x); }
+            @Override public int width(String s) { return s.length() * 6; }
+        };
+        eq(0, HealthGraph.draw(pen, r, true, Palette.DEFAULT, 50, 50, 250, 150, 0, 0).size());
+        eq(1, n[1]); // the heal
+        yes(n[0] > 10 && n[2] >= 8, "drew " + n[0] + " and " + n[2]);
+        yes(HealthGraph.draw(pen, r, true, Palette.DEFAULT, 50, 50, 250, 150, 150, 100).get(0).equals("Husk"), "the hit in the middle");
+        eq("[2.0s before: 6.5❤, Food: 10 of 10]", HealthGraph.draw(pen, r, true, Palette.DEFAULT, 50, 50, 250, 150, 210, 100).toString());
+        eq(0, HealthGraph.draw(pen, RecapCodec.decode(RecapCodec.encode(sampleRecap())), true, Palette.DEFAULT, 50, 50, 250, 150, 150, 100).size());
+    }
+
+    public static void testHealthOldAndBroken() {
+        Recap old = RecapCodec.decode(RecapCodec.encode(sampleRecap()));
+        eq(0, old.health.size());
+        eq("", HealthLine.sentence(old, true));
+        eq(0, HealthLine.rows(old, true).size());
+        eq(0, HealthLine.moment(old, 0, true).size());
+        eq(0, HealthLine.decode("x;1,2;a,b,c,d", 5).size());
+        eq(0, HealthLine.decode("", 5).size());
+        HitLog log = new HitLog(60_000);
+        java.util.UUID u = java.util.UUID.randomUUID();
+        for (int i = 0; i < 5000; i++) log.sample(u, i * 10, 1 + i % 20, 0, 20);
+        Recap r = log.onDeath(u, "Steve", "", 50_000, new Hit(50_000, "The void", "", Hit.Kind.ENVIRONMENT, "x", 0, 0, 0, 0, 0, 0, 0, 0, false));
+        yes(r.health.size() <= HealthLine.MAX_POINTS, "capped at " + r.health.size());
+        yes(HealthLine.rows(r, true).size() <= 11, "rows");
+        eq(r.health.size(), RecapCodec.decode(RecapCodec.encodeReplay(r)).health.size());
+        eq(0, new HitLog(1000).onDeath(u, "Steve", "", 1, null).health.size());
+    }
 }

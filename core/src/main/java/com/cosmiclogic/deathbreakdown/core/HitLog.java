@@ -27,6 +27,8 @@ public final class HitLog {
         @Override
         protected boolean removeEldestEntry(Map.Entry<UUID, Deque<Recap>> eldest) { return size() > MAX_PLAYERS; }
     };
+    /** The health of living players in the last seconds, only the changes (1.8.0). */
+    private final Map<UUID, Deque<HealthLine.Point>> health = new HashMap<UUID, Deque<HealthLine.Point>>();
     private volatile long windowMs;
     private volatile int historySize = 5;
 
@@ -49,6 +51,24 @@ public final class HitLog {
         q.addLast(hit);
         prune(q, hit.timeMs);
         while (q.size() > MAX_HITS) q.removeFirst();
+    }
+
+    /** Called a few times a second for living players: remembers their health, gold hearts and food when one changed. */
+    public synchronized void sample(UUID player, long nowMs, float hp, float gold, int food) {
+        Deque<HealthLine.Point> q = health.get(player);
+        if (q == null) { q = new ArrayDeque<HealthLine.Point>(); health.put(player, q); }
+        HealthLine.Point p = new HealthLine.Point(nowMs, hp, gold, food);
+        if (q.isEmpty() || !q.peekLast().same(p)) q.addLast(p);
+        trim(q, nowMs);
+    }
+
+    /** Keeps the window, plus the last point before it (what the player had when it began). */
+    private void trim(Deque<HealthLine.Point> q, long nowMs) {
+        long cutoff = nowMs - windowMs;
+        while (q.size() > 1) {
+            HealthLine.Point first = q.removeFirst();
+            if (q.peekFirst().timeMs > cutoff && q.size() < HealthLine.MAX_POINTS) { q.addFirst(first); return; }
+        }
     }
 
     /**
@@ -77,6 +97,10 @@ public final class HitLog {
             hits.set(i, hits.get(i).asFinalBlow());
         }
         Recap r = new Recap(victim, deathMessage, nowMs, windowMs, Collections.unmodifiableList(hits), gear, drops);
+        Deque<HealthLine.Point> line = health.remove(player);
+        if (line != null) trim(line, nowMs);
+        r.health = Collections.unmodifiableList(HealthLine.build(line == null ? new ArrayList<HealthLine.Point>()
+                : new ArrayList<HealthLine.Point>(line), hits, nowMs, windowMs));
         Deque<Recap> h = history.get(player);
         if (h == null) { h = new ArrayDeque<Recap>(); history.put(player, h); }
         h.addLast(r);
@@ -112,13 +136,13 @@ public final class HitLog {
     }
 
     /** Clears a player's live hits (respawn without death, e.g. changing dimension through the End portal). */
-    public synchronized void reset(UUID player) { recent.remove(player); }
+    public synchronized void reset(UUID player) { recent.remove(player); health.remove(player); }
 
     /** A player left: drop their live hits. Their history stays (capped), so /deathbreakdown still works after a relog. */
-    public synchronized void forget(UUID player) { recent.remove(player); }
+    public synchronized void forget(UUID player) { recent.remove(player); health.remove(player); }
 
     /** Forget everything about a player, history too. */
-    public synchronized void forgetAll(UUID player) { recent.remove(player); history.remove(player); }
+    public synchronized void forgetAll(UUID player) { recent.remove(player); health.remove(player); history.remove(player); }
 
     public synchronized int trackedPlayers() { return recent.size(); }
 

@@ -77,6 +77,22 @@ final class SelfTest {
             for (String page : dropPages) check(RecapBook.lines(page) <= RecapBook.PAGE_LINES, "drop page fits: " + page.replace('\n', '/'));
             check(PaperMarker.despawnTicks("world") > 0, "item-despawn-rate");
             report.append("drops ok (items stay ").append(PaperMarker.despawnTicks("world") / 20).append(" s); ");
+            // 1.8.0: the health graph, in chat and in the book
+            com.cosmiclogic.deathbreakdown.core.HitLog hl = new com.cosmiclogic.deathbreakdown.core.HitLog(10_000);
+            java.util.UUID someone = java.util.UUID.randomUUID();
+            hl.sample(someone, now - 6000, 20, 0, 20);
+            hl.add(someone, new com.cosmiclogic.deathbreakdown.core.Hit(now - 4000, "Zombie", "", com.cosmiclogic.deathbreakdown.core.Hit.Kind.MOB, "x", 8, 0, 0, 0, 0, 0, 8, 12, false));
+            hl.sample(someone, now - 3000, 14, 0, 20);
+            hl.add(someone, new com.cosmiclogic.deathbreakdown.core.Hit(now, "Zombie", "", com.cosmiclogic.deathbreakdown.core.Hit.Kind.MOB, "x", 14, 0, 0, 0, 0, 0, 14, 0, false));
+            Recap fight = hl.onDeath(someone, "Tester", "x", now, null);
+            com.cosmiclogic.deathbreakdown.core.RecapConfig hearts = new com.cosmiclogic.deathbreakdown.core.RecapConfig();
+            check(RecapChat.hoverText(fight, hearts).contains("You got 1❤ back"), "healing in the hover");
+            java.util.List<com.cosmiclogic.deathbreakdown.core.HealthLine.Row> rows = com.cosmiclogic.deathbreakdown.core.HealthLine.rows(fight, true);
+            check(rows.size() >= 5 && RecapChat.healthRow(rows.get(rows.size() - 1), hearts).contains("Zombie -7❤"), "health rows: " + rows.size());
+            boolean healthPage = false;
+            for (String page : RecapBook.pages(fight, hearts)) healthPage |= page.contains("Your health") && page.contains("back on the way") && RecapBook.lines(page) <= RecapBook.PAGE_LINES;
+            check(healthPage, "health in the book");
+            report.append("health ok; ");
             check(r.hits.size() == 3 && r.finalBlow().finalBlow, "recap built");
             report.append("recap ok; ");
 

@@ -22,6 +22,8 @@ show:
   gear: true
   # the items you dropped, e.g. "Dropped 86 items: 84x Dirt, Iron Helmet, Torch." (added in 1.7.0)
   drops: true
+  # How the player's health went up and down before they died, with healing (since 1.8.0).
+  health: true
   # which death this was and how often this killer got you, e.g. "Death number 12, 3 since you joined." (added in 1.4.0)
   death-count: true
 

@@ -234,6 +234,8 @@ public final class RecapText {
         String tip = tip(r, hearts), fact = fact(r);
         if (!tip.isEmpty()) b.append(tip).append('\n');
         if (!fact.isEmpty() && !fact.equals(tip)) b.append(fact).append('\n');
+        String health = HealthLine.sentence(r, hearts);
+        if (!health.isEmpty()) b.append(health).append('\n');
         String count = countLine(r);
         if (!count.isEmpty()) b.append(count).append('\n');
         String gear = gearLine(r);

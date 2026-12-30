@@ -20,6 +20,8 @@ public final class Recap {
     public volatile int deathNumber, sessionDeaths, killerDeaths;
     /** The experience level that was lost (1.7.0); 0 = none, or not known. Set right after the recap is built. */
     public volatile int level;
+    /** How their health went up and down (1.8.0), oldest first; empty if not known. Set right after the recap is built. */
+    public volatile List<HealthLine.Point> health = java.util.Collections.emptyList();
 
     public Recap(String victim, String deathMessage, long timeMs, long windowMs, List<Hit> hits) {
         this(victim, deathMessage, timeMs, windowMs, hits, null);

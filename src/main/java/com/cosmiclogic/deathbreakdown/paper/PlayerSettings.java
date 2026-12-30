@@ -41,7 +41,7 @@ final class PlayerSettings {
 
     static {
         List<String> keys = new ArrayList<String>(Arrays.asList("hearts", "showTip", "showArmor", "showEnchants", "showOther",
-                "showHealthLeft", "showGear", "showDrops", "showDeathCount", "itemsWarning", "updateTicks", "colorPreset"));
+                "showHealthLeft", "showGear", "showDrops", "showHealth", "showDeathCount", "itemsWarning", "updateTicks", "colorPreset"));
         for (Palette.Slot s : SLOTS) keys.add(s.key());
         keys.addAll(Arrays.asList("markerStyle", "markerParticle", "markerSize", "markerSpacing", "markerMinutes", "markerRange",
                 "markerUntilReached", "hudEnabled", "hudShowKiller", "hudShowDistance", "hudShowTime", "hudShowCoords", "hudShowItems",
@@ -83,6 +83,7 @@ final class PlayerSettings {
         if (o.key.equals("showHealthLeft")) return "Line: Health left";
         if (o.key.equals("showGear")) return "Line: Gear";
         if (o.key.equals("showDrops")) return "Line: Items you dropped";
+        if (o.key.equals("showHealth")) return "Line: Health";
         if (o.key.equals("showDeathCount")) return "Line: Death count";
         if (o.key.equals("updateTicks")) return "Update speed";
         return o.label;
@@ -91,6 +92,7 @@ final class PlayerSettings {
     static String help(Option o) {
         if (o.key.equals("hudEnabled")) return "Above your hotbar after you die: what killed you, how far and which way the spot is, and how long ago.";
         if (o.key.equals("showDrops")) return "List everything you dropped (in the details, the book and the copied text).";
+        if (o.key.equals("showHealth")) return "How long it took from your last full health to 0, and how much you healed (in the details and the book).";
         if (o.key.equals("hudCompact")) return "A shorter action bar line.";
         if (o.key.startsWith("hudShow")) return o.help.replace("Show ", "Put ").replace(".", " in the action bar.");
         if (o.key.equals("updateTicks")) return "How often the death marker and action bar update, in ticks (20 ticks = 1 second).";

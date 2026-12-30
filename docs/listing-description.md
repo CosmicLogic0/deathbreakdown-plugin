@@ -43,6 +43,9 @@ The armor they wore and what they held, with enchantments and durability, in the
 ### 🎒 What you lost *(new in 1.7.0)*
 `/db items` lists everything you dropped, with counts and enchantments, and even what was inside your shulker boxes. A countdown shows about how long your items stay on the ground, and you get a warning above the hotbar when a minute is left. It also tells you which level you lost.
 
+### 💓 How your health went down
+`/db health` shows your last seconds as a graph in chat, one row a second: how much health you had, every hit, and what you healed in between. The details and the book say it in one line, like "From 10❤ to 0 in 4.2 seconds. You got 3❤ back on the way.", or that you were too hungry to heal.
+
 ### 💡 What would have helped *(new in 1.6.0)*
 In the hover and the book. It works out which protection would have made the biggest difference: *"Fire Protection IV would have stopped 4.8❤ more."* If nothing would have, you get one line that sums it up instead: *"Lava did 80% of the damage."*
 
@@ -75,6 +78,7 @@ Settings live in `plugins/DeathBreakdown/config.yml`: the time window, hearts or
 | `/db show <number>` | Open one from the history (1 = newest) |
 | `/db history <cause>` | Only deaths by that cause, like `creeper`, `lava` or `players` |
 | `/db items` | Everything you dropped (add a number for an older death) |
+| `/db health` | How your health went up and down before you died |
 | `/db stats` | Your total deaths and top killers |
 | `/db copy` | Copy your last recap as text |
 | `/db settings` | Your own colors, death marker, action bar and sound (`deathbreakdown.settings`, everyone) |
