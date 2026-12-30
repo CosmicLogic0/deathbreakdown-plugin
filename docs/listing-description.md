@@ -4,7 +4,7 @@
 
 **Forge · NeoForge · Fabric · Paper plugin**
 
-> ⚠️ **Requires [LogicLib Plugin](https://www.curseforge.com/minecraft/bukkit-plugins/logiclib-plugin) 0.2.0 or newer.** Put it in your `plugins` folder too.
+> ⚠️ **Requires [LogicLib Plugin](https://www.curseforge.com/minecraft/bukkit-plugins/logiclib-plugin) 0.3.0 or newer.** Put it in your `plugins` folder too.
 
 Your players die and all they get is "slain by Skeleton". This is the **server plugin version** of [Death Breakdown](https://www.curseforge.com/minecraft/mc-mods/death-breakdown): every death comes with a recap of the last 10 seconds, and **nobody has to install a mod**.
 
@@ -13,7 +13,7 @@ Your players die and all they get is "slain by Skeleton". This is the **server p
 🧩 **Works on vanilla clients. Nothing to install on the player's side.**
 
 ## ▶️ How to use
-1. Put **Death Breakdown Plugin** and **LogicLib Plugin** (0.2.0 or newer) in your `plugins` folder and restart. No setup needed.
+1. Put **Death Breakdown Plugin** and **LogicLib Plugin** (0.3.0 or newer) in your `plugins` folder and restart. No setup needed.
 2. When a player dies, a one-line recap appears in their chat. They **hover [details]** for every hit, or **click [Open recap]** for the book.
 3. `/db help` lists everything; `/db history` shows their last few deaths.
 
@@ -83,7 +83,7 @@ The plugin gives the same recap in **chat and a book**. The mod adds the **recap
 
 ## 📦 Requirements
 - **Paper** (or a Paper fork): Minecraft 1.12.2, 1.16.5, 1.18.2, 1.19.2, 1.20.1, 1.21.1, 1.21.11, 26.1, 26.2, 26.3, 26.4 and 26.4.1. One jar for all of them.
-- **Requires [LogicLib Plugin](https://www.curseforge.com/minecraft/bukkit-plugins/logiclib-plugin) 0.2.0 or newer** (shared code for my plugins). Without it, or with an older one, the plugin doesn't start and the console says what to get.
+- **Requires [LogicLib Plugin](https://www.curseforge.com/minecraft/bukkit-plugins/logiclib-plugin) 0.3.0 or newer** (shared code for my plugins). Without it, or with an older one, the plugin doesn't start and the console says what to get.
 - Server only. Players don't need anything.
 
 Source and bug reports: https://github.com/CosmicLogic0/deathbreakdown-plugin
