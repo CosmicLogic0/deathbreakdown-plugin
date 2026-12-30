@@ -69,10 +69,10 @@ final class SelfTest {
             boolean dropPage = false;
             for (String page : RecapBook.pages(died, plugin.view)) dropPage |= page.contains("84x Dirt") && page.contains("level 23");
             check(dropPage == plugin.view.showDrops, "drops in the book");
-            java.util.List<com.cosmiclogic.deathbreakdown.core.Drop> many = new java.util.ArrayList<com.cosmiclogic.deathbreakdown.core.Drop>();
-            for (int i = 0; i < 41; i++) many.add(new com.cosmiclogic.deathbreakdown.core.Drop(new Gear(Gear.Slot.MAINHAND, "minecraft:dirt",
+            java.util.List<com.cosmiclogic.deathbreakdown.core.Drop> full41 = new java.util.ArrayList<com.cosmiclogic.deathbreakdown.core.Drop>();
+            for (int i = 0; i < 41; i++) full41.add(new com.cosmiclogic.deathbreakdown.core.Drop(new Gear(Gear.Slot.MAINHAND, "minecraft:dirt",
                     "A very long item name someone typed at an anvil " + i, 0, 0, null), 64, false, "64x Something with a long name, 64x Something else with a long name"));
-            java.util.List<String> dropPages = RecapBook.dropPages(new Recap("Tester", "x", now, 10_000, r.hits, null, many), plugin.view);
+            java.util.List<String> dropPages = RecapBook.dropPages(new Recap("Tester", "x", now, 10_000, r.hits, null, full41), plugin.view);
             check(dropPages.size() == 6, "drop pages = " + dropPages.size());
             for (String page : dropPages) check(RecapBook.lines(page) <= RecapBook.PAGE_LINES, "drop page fits: " + page.replace('\n', '/'));
             check(PaperMarker.despawnTicks("world") > 0, "item-despawn-rate");
